@@ -1,27 +1,28 @@
-# Germany map: castles (C) and monasteries (K) at their real places, cities as settlements,
-# coal and lignite regions and Alpine hydro power as energy, farmland as food, wind collectors at the sea coast.
+# Germany map with the space counts of the Scotland map: castles (C) and monasteries (K) at their real places,
+# cities as settlements, coal and lignite regions and Alpine hydro power as energy, farmland as food,
+# wind collectors at the North Sea, the Müritz as a lake.
 # Space kinds: O empty, F food, E energy, S settlement, C castle, K cathedral (monastery), . no space.
 # Lowercase = "+1" space at the coast: s = settlement with harbor, e = energy with wind collector.
 # Odd rows are shifted right by half a tile (odd-r).
 ....F
 ...sC....s
-....esF.KFF
-..esFFCsSCe
-..sEFSSFFEE
+....esF.KF
+..esFFCsSCs
+..sEFSSF.EE
 .EFFSOFFFK
 ..FSCOSFFSSO
-.SOSOCSFOSE
+.sOSOCSFOSE
 ESSCKOFESEEC
-ECEOSCSESCSE
-SKEOOEEEEE
+.CEOECEESCSS
+SEEEOEEEEE
 SCFSOECE
-.EKSOCSSC
-EEECFFCOO
-.OCKSFFKCS
-..FSFFEEEE
+..KSOCSSC
+.EECFFCOO
+.OCKSFFKC
+..FSFFEEE
 ..FFCFSSC
-..SKFFKSO
-....OFCE
+..OKFFKS
+.....FCE
 .....O
 [2 players]
 # x = covered by a neutral tile in 2-player games: border regions
@@ -59,7 +60,6 @@ xxx........x
 9 1 Schloss Burg
 9 5 Wartburg
 9 9 Albrechtsburg
-10 1 Kloster Maria Laach
 11 1 Burg Eltz
 11 6 Veste Coburg
 12 2 Kloster Eberbach

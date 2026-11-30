@@ -126,14 +126,20 @@ func DrawLabels(dst *ebiten.Image, b *board.Board, l layout.Layout) {
 		return
 	}
 	face := &text.GoTextFace{Source: bold, Size: size}
-	for h := range b.Tiles {
-		s := b.Label(h)
-		if s == "" || b.Blocked(h) {
-			continue
+	// names first: a name's band can reach into the label of the space below
+	for _, names := range []bool{true, false} {
+		for h := range b.Tiles {
+			s := b.Label(h)
+			if s == "" || b.Blocked(h) {
+				continue
+			}
+			x, y := l.HexToPixel(h)
+			if names {
+				drawName(dst, b.SpaceName(h), x, y, l.Size)
+			} else {
+				drawText(dst, s, bold, size, x-text.Advance(s, face)/2, y-0.9*l.Size, labelCol)
+			}
 		}
-		x, y := l.HexToPixel(h)
-		drawText(dst, s, bold, size, x-text.Advance(s, face)/2, y-0.9*l.Size, labelCol)
-		drawName(dst, b.SpaceName(h), x, y, l.Size)
 	}
 }
 

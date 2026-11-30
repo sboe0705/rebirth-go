@@ -1,6 +1,8 @@
 package board
 
 import (
+	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"testing"
@@ -207,5 +209,33 @@ func TestLoadGermany(t *testing.T) {
 	}
 	if named != len(b.names) || named < 25 {
 		t.Errorf("%d castles and cathedrals, %d names", named, len(b.names))
+	}
+}
+
+// The Germany map has the space counts of the Scotland map, so it suits the
+// players' tiles in the same way.
+func TestGermanyCountsLikeScotland(t *testing.T) {
+	counts := func(name string) map[string]int {
+		b, err := Load(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := map[string]int{"spaces": len(b.Tiles)}
+		for _, tl := range b.Tiles {
+			c[tl.Kind.String()]++
+			if tl.Bonus == Harbor {
+				c["harbors"]++
+			}
+			if tl.Locked {
+				c["locked"]++
+			}
+		}
+		for _, a := range b.Settlements {
+			c[fmt.Sprintf("settlements of %d", a.Size())]++
+		}
+		return c
+	}
+	if s, g := counts("scotland"), counts("germany"); !maps.Equal(s, g) {
+		t.Errorf("germany %v, scotland %v", g, s)
 	}
 }
