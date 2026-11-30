@@ -23,9 +23,13 @@ type RandomOptions struct {
 	MaxIslands     int   // 0..MaxIslands islands besides the main land
 	IslandMin      int   // island size range
 	IslandMax      int
+	Locked         int // main land spaces locked in 2-player games
+	LockGroupsMin  int // locked spaces form LockGroupsMin..LockGroupsMax groups of similar size
+	LockGroupsMax  int
 }
 
-// DefaultRandom has the space counts of the Scotland map and up to 2 islands of 5-7 spaces.
+// DefaultRandom has the space counts of the Scotland map, up to 2 islands of
+// 5-7 spaces and the Scotland locked spaces in 4 or 5 groups.
 var DefaultRandom = func() RandomOptions {
 	b, err := Load("scotland")
 	if err != nil {
@@ -33,15 +37,20 @@ var DefaultRandom = func() RandomOptions {
 	}
 	o := OptionsFrom(b)
 	o.MaxIslands, o.IslandMin, o.IslandMax = 2, 5, 7
+	o.LockGroupsMin, o.LockGroupsMax = 4, 5
 	return o
 }()
 
 // OptionsFrom returns options that reproduce the space counts of b:
 // spaces, special spaces, settlement sizes, harbors, wind collectors,
-// food and energy spaces. Islands are off; SpecialGap is 2.
+// food and energy spaces, locked spaces (in one group). Islands are off;
+// SpecialGap is 2.
 func OptionsFrom(b *Board) RandomOptions {
 	o := RandomOptions{Spaces: len(b.Tiles), SpecialGap: 2}
 	for _, t := range b.Tiles {
+		if t.Locked {
+			o.Locked++
+		}
 		switch t.Kind {
 		case Castle:
 			o.Castles++
@@ -60,6 +69,9 @@ func OptionsFrom(b *Board) RandomOptions {
 		case WindCollector:
 			o.WindCollectors++
 		}
+	}
+	if o.Locked > 0 {
+		o.LockGroupsMin, o.LockGroupsMax = 1, 1
 	}
 	for _, a := range b.Settlements {
 		o.Settlements = append(o.Settlements, a.Size())
@@ -108,6 +120,7 @@ func randomBoard(rng *rand.Rand, o RandomOptions) (*Board, error) {
 			order = append(order, h)
 		}
 	}
+	mainland := order
 	for _, n := range islands {
 		var ok bool
 		if order, ok = addIsland(rng, b, order, n); !ok {
@@ -252,10 +265,129 @@ func randomBoard(rng *rand.Rand, o RandomOptions) (*Board, error) {
 		return nil, fmt.Errorf("no room for %d harbors and %d wind collectors at the coast", o.Harbors, o.WindCollectors)
 	}
 
+	if err := lockGroups(rng, b, mainland, o); err != nil {
+		return nil, err
+	}
+
 	if err := b.validate(); err != nil {
 		return nil, err
 	}
 	return b, nil
+}
+
+// lockGroups locks o.Locked spaces of the main land for 2-player games:
+// 4 or 5 (LockGroupsMin..LockGroupsMax) compact groups whose sizes differ by
+// at most 1. Each group starts at the coast, far from the others; groups never
+// touch and no settlement is locked completely.
+func lockGroups(rng *rand.Rand, b *Board, mainland []hex.Hex, o RandomOptions) error {
+	if o.Locked == 0 {
+		return nil
+	}
+	n := max(1, o.LockGroupsMin)
+	if o.LockGroupsMax > n {
+		n += rng.IntN(o.LockGroupsMax - n + 1)
+	}
+	sizes := make([]int, n)
+	for i := range sizes {
+		sizes[i] = o.Locked / n
+		if i < o.Locked%n {
+			sizes[i]++
+		}
+	}
+	group := map[hex.Hex]int{}
+	free := func(h hex.Hex, id int) bool {
+		if t := b.Tiles[h]; t == nil || t.Locked || !slices.Contains(mainland, h) {
+			return false
+		}
+		for _, x := range h.Neighbors() {
+			if g, ok := group[x]; ok && g != id {
+				return false
+			}
+		}
+		return true
+	}
+	var coast, starts []hex.Hex
+	for _, h := range mainland {
+		if b.Coast(h) {
+			coast = append(coast, h)
+		}
+	}
+	for id, size := range sizes {
+		placed := false
+		for try := 0; try < 100 && !placed; try++ {
+			// Best of a few random coastal spaces: the farthest from the other groups.
+			start, best := hex.Hex{}, -1
+			for range 20 {
+				h := coast[rng.IntN(len(coast))]
+				if d := min(minDistance(h, starts), 1<<20); free(h, id) && d > best {
+					start, best = h, d
+				}
+			}
+			if best < 0 {
+				continue
+			}
+			spaces := []hex.Hex{start}
+			group[start] = id
+			for len(spaces) < size {
+				var cand []hex.Hex
+				for _, s := range spaces {
+					for _, x := range s.Neighbors() {
+						if _, taken := group[x]; !taken && free(x, id) && groupNeighbors(group, id, x) >= min(2, len(spaces)) {
+							cand = append(cand, x)
+						}
+					}
+				}
+				if len(cand) == 0 {
+					break
+				}
+				x := cand[rng.IntN(len(cand))]
+				group[x] = id
+				spaces = append(spaces, x)
+			}
+			if len(spaces) == size && !locksSettlement(b, group) {
+				starts = append(starts, start)
+				placed = true
+				continue
+			}
+			for _, s := range spaces {
+				delete(group, s)
+			}
+		}
+		if !placed {
+			return fmt.Errorf("no room for a locked group of %d spaces", size)
+		}
+	}
+	for h := range group {
+		b.Tiles[h].Locked = true
+	}
+	return nil
+}
+
+// locksSettlement reports whether all spaces of a settlement are in group.
+func locksSettlement(b *Board, group map[hex.Hex]int) bool {
+	for _, a := range b.Settlements {
+		all := true
+		for _, h := range a.Spaces {
+			if _, ok := group[h]; !ok {
+				all = false
+				break
+			}
+		}
+		if all {
+			return true
+		}
+	}
+	return false
+}
+
+func groupNeighbors(group map[hex.Hex]int, id int, h hex.Hex) int {
+	n := 0
+	for _, x := range h.Neighbors() {
+		if g, ok := group[x]; ok && g == id {
+			n++
+		}
+	}
+	return n
 }
 
 // addIsland grows an island of n spaces off the coast that touches no other

@@ -92,9 +92,78 @@ func TestRandomValid(t *testing.T) {
 func TestDefaultRandomLikeScotland(t *testing.T) {
 	o := DefaultRandom
 	if o.Spaces != 143 || o.Castles != 21 || o.Cathedrals != 8 || o.Harbors != 8 ||
-		o.Food != 31 || o.Energy != 31 || o.WindCollectors != 0 || len(o.Settlements) != 19 {
+		o.Food != 31 || o.Energy != 31 || o.WindCollectors != 0 || len(o.Settlements) != 19 ||
+		o.Locked != 32 || o.LockGroupsMin != 4 || o.LockGroupsMax != 5 {
 		t.Fatalf("options %+v", o)
 	}
+}
+
+// TestRandomLocked checks the locked spaces: o.Locked of them on the main land,
+// in 4-5 groups of similar size, no settlement locked completely.
+func TestRandomLocked(t *testing.T) {
+	o := DefaultRandom
+	groups := map[int]int{}
+	for seed := uint64(0); seed < 300; seed++ {
+		b, err := Random(seed, o)
+		if err != nil {
+			t.Fatalf("seed %d: %v", seed, err)
+		}
+		main := largestComponent(b)
+		locked := &Board{Tiles: map[hex.Hex]*Tile{}}
+		for h, tl := range b.Tiles {
+			if tl.Locked {
+				if !main[h] {
+					t.Fatalf("seed %d: locked space %v off the main land", seed, h)
+				}
+				locked.Tiles[h] = tl
+			}
+		}
+		if len(locked.Tiles) != o.Locked {
+			t.Fatalf("seed %d: %d locked spaces", seed, len(locked.Tiles))
+		}
+		sizes := components(locked)
+		if len(sizes) < o.LockGroupsMin || len(sizes) > o.LockGroupsMax || slices.Max(sizes)-slices.Min(sizes) > 1 {
+			t.Fatalf("seed %d: locked groups %v", seed, sizes)
+		}
+		groups[len(sizes)]++
+		for _, a := range b.Settlements {
+			if !slices.ContainsFunc(a.Spaces, func(h hex.Hex) bool { return !b.Tiles[h].Locked }) {
+				t.Fatalf("seed %d: settlement locked completely", seed)
+			}
+		}
+	}
+	for n := o.LockGroupsMin; n <= o.LockGroupsMax; n++ {
+		if groups[n] == 0 {
+			t.Errorf("no map with %d locked groups", n)
+		}
+	}
+}
+
+// largestComponent returns the spaces of the largest connected land part.
+func largestComponent(b *Board) map[hex.Hex]bool {
+	var best map[hex.Hex]bool
+	seen := map[hex.Hex]bool{}
+	for _, start := range b.sortedHexes() {
+		if seen[start] {
+			continue
+		}
+		part := map[hex.Hex]bool{start: true}
+		seen[start] = true
+		for stack := []hex.Hex{start}; len(stack) > 0; {
+			h := stack[len(stack)-1]
+			stack = stack[:len(stack)-1]
+			for _, x := range h.Neighbors() {
+				if b.Tiles[x] != nil && !seen[x] {
+					seen[x], part[x] = true, true
+					stack = append(stack, x)
+				}
+			}
+		}
+		if len(part) > len(best) {
+			best = part
+		}
+	}
+	return best
 }
 
 // components returns the sizes of the connected land parts.

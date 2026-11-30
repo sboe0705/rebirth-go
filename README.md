@@ -205,6 +205,8 @@ New space kinds: `internal/board/board.go` (`Kind`, `kindChars`) plus a color in
 19 settlements (6 small, 9 medium, 4 large) that never touch each other, 8 harbors in different settlements at the coast,
 no wind collectors, 31 food and 31 energy spaces, and the rest empty.
 The land is a compact random shape plus 0–2 islands of 5–7 spaces that are 1–2 rows of water off the coast and touch no other land.
+For 2-player games 32 main land spaces are locked (as on the Scotland map), in 4 or 5 compact groups of similar size (sizes differ by at most 1)
+that start at the coast far apart from each other, never touch and never lock a settlement completely.
 The same seed always gives the same map.
 
 ## Structure
