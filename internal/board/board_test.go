@@ -147,3 +147,55 @@ func TestClone(t *testing.T) {
 		t.Fatalf("clone score %+v", got)
 	}
 }
+
+func TestNames(t *testing.T) {
+	text := "OCO\nKOS\n[2 players]\n.x.\n[names]\n# comment\n0 1 Wartburg\n1 0 Kloster Maulbronn\n"
+	b, err := Parse("n", text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, k := hex.FromOffset(1, 0), hex.FromOffset(0, 1)
+	if got := b.SpaceName(c); got != "Wartburg" {
+		t.Errorf("castle name %q", got)
+	}
+	if got := b.Title(k); got != "K1 Kloster Maulbronn" {
+		t.Errorf("cathedral title %q", got)
+	}
+	if !b.Tiles[c].Locked {
+		t.Error("lock grid before [names] ignored")
+	}
+	if got := b.Title(hex.FromOffset(2, 1)); got != "" {
+		t.Errorf("settlement title %q, want none", got)
+	}
+	for _, bad := range []string{
+		"OCO\n[names]\n0 0 Feld",                // not a castle or cathedral
+		"OCO\n[names]\n0 1 A\n0 1 B",            // named twice
+		"OCO\n[names]\n0 1",                     // no name
+		"OCO\n[names]\nx 1 A",                   // no row
+		"OCO\n[names]\n0 1 A\n[2 players]\n.x.", // locks after names
+		"OCO\n[names]\n0 1 A\n[names]\n",        // section twice
+	} {
+		if _, err := Parse("bad", bad); err == nil {
+			t.Errorf("no error for %q", bad)
+		}
+	}
+}
+
+func TestLoadGermany(t *testing.T) {
+	b, err := Load("germany")
+	if err != nil {
+		t.Fatal(err)
+	}
+	named := 0
+	for h, tl := range b.Tiles {
+		if tl.Kind == Castle || tl.Kind == Cathedral {
+			if b.SpaceName(h) == "" {
+				t.Errorf("%v %s has no name", tl.Kind, b.Label(h))
+			}
+			named++
+		}
+	}
+	if named != len(b.names) || named < 25 {
+		t.Errorf("%d castles and cathedrals, %d names", named, len(b.names))
+	}
+}

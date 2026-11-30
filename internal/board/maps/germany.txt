@@ -1,0 +1,77 @@
+# Germany map: castles (C) and monasteries (K) at their real places, cities as settlements,
+# coal and lignite regions as energy, farmland as food, wind collectors at the sea coast.
+# Space kinds: O empty, F food, E energy, S settlement, C castle, K cathedral (monastery), . no space.
+# Lowercase = "+1" space at the coast: s = settlement with harbor, e = energy with wind collector.
+# Odd rows are shifted right by half a tile (odd-r).
+.
+...sC....s
+....esF.KFF
+..esFFCsSCe
+..sEFSSFFEE
+.EFFSOFFFK
+..FSCOSFFSSO
+.SOSOCSFOSE
+ESSCKOFESEEC
+ECEOSCSESCS
+SKEOOEEEEE
+SCFSOECE
+.EKSOCSSC
+EEECFFCOO
+..CKSFFKCS
+..FSFFEEEE
+..FFCFSSC
+..SKFFKSO
+......C
+[2 players]
+# x = covered by a neutral tile in 2-player games: border regions
+.
+.
+.
+.
+..........x
+.xx......x
+..x......xxx
+.xx......xx
+xxx........x
+.
+........xx
+.......x
+.......xx
+.......xx
+........x
+..xx
+..xxx
+..xxx
+.
+[names]
+# row column name (counted from 0 without comment lines)
+1 4 Schloss Gottorf
+2 8 Kloster Doberan
+3 6 Schweriner Schloss
+3 9 Burg Stargard
+5 9 Kloster Chorin
+6 4 Schloss Marienburg
+7 5 Schloss Wernigerode
+8 3 Wewelsburg
+8 4 Kloster Corvey
+8 11 Festung Königstein
+9 1 Schloss Burg
+9 5 Wartburg
+9 9 Albrechtsburg
+10 1 Kloster Maria Laach
+11 1 Burg Eltz
+11 6 Veste Coburg
+12 2 Kloster Eberbach
+12 5 Festung Marienberg
+12 8 Burg Rabenstein
+13 3 Heidelberger Schloss
+13 6 Kaiserburg Nürnberg
+14 2 Burg Trifels
+14 3 Kloster Maulbronn
+14 7 Kloster Weltenburg
+14 8 Burg Trausnitz
+16 4 Burg Hohenzollern
+16 8 Burg zu Burghausen
+17 3 Kloster Reichenau
+17 6 Kloster Ettal
+18 6 Neuschwanstein

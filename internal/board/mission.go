@@ -71,9 +71,9 @@ var missionNames = map[MissionKind]string{
 func (b *Board) MissionName(m Mission) string {
 	switch m.Kind {
 	case CastleTiles:
-		return "Tiles around castle " + b.Label(m.Target)
+		return "Tiles around castle " + b.Title(m.Target)
 	case CathedralTiles:
-		return "Tiles around cathedral " + b.Label(m.Target)
+		return "Tiles around cathedral " + b.Title(m.Target)
 	}
 	return missionNames[m.Kind]
 }
@@ -135,14 +135,14 @@ func (b *Board) visitCathedral(c hex.Hex, p int) []Gain {
 	}
 	b.cathedrals[c] = append(slices.Clone(b.cathedrals[c]), p)
 	if len(b.deck) == 0 {
-		return []Gain{{p, 0, "cathedral " + b.Label(c) + " placed, no mission card left"}}
+		return []Gain{{p, 0, "cathedral " + b.Title(c) + " placed, no mission card left"}}
 	}
 	if b.missions == nil {
 		b.missions = map[int][]Mission{}
 	}
 	b.missions[p] = append(slices.Clone(b.missions[p]), b.deck[0])
 	b.deck = b.deck[1:]
-	return []Gain{{p, 0, "mission card drawn at cathedral " + b.Label(c)}}
+	return []Gain{{p, 0, "mission card drawn at cathedral " + b.Title(c)}}
 }
 
 // Fulfilled reports whether player p fulfils mission m now: p's count is
@@ -300,4 +300,13 @@ func (b *Board) Label(h hex.Hex) string {
 		b.labelSpecials()
 	}
 	return b.labels[h]
+}
+
+// Title returns the label of a castle or cathedral space with its name, if
+// the map names it, e.g. "C7 Wartburg", or just the label, e.g. "C7".
+func (b *Board) Title(h hex.Hex) string {
+	if n := b.SpaceName(h); n != "" {
+		return b.Label(h) + " " + n
+	}
+	return b.Label(h)
 }

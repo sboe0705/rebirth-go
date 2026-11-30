@@ -28,6 +28,7 @@ var (
 	doneCol   = color.RGBA{0x8c, 0xe0, 0x7a, 0xff} // fulfilled mission card
 	hoverBg   = color.RGBA{0x30, 0x40, 0x52, 0xff}
 	labelCol  = color.RGBA{0x20, 0x20, 0x20, 0xff} // castle / cathedral labels
+	nameBg    = color.RGBA{0xf0, 0xf0, 0xf0, 0xd0} // band behind castle / cathedral names
 )
 
 // minLabelFont is the smallest font size in pixels for space labels.
@@ -117,7 +118,8 @@ func DrawMissions(dst *ebiten.Image, u layout.HUD, lines []MissionLine, hover in
 }
 
 // DrawLabels writes the labels of castle and cathedral spaces ("C7", "K3")
-// at the top of the space, if the spaces are large enough to read them.
+// at the top of the space and their names, if the map has them, at the
+// bottom, if the spaces are large enough to read them.
 func DrawLabels(dst *ebiten.Image, b *board.Board, l layout.Layout) {
 	size := 0.3 * l.Size
 	if size < minLabelFont {
@@ -131,6 +133,37 @@ func DrawLabels(dst *ebiten.Image, b *board.Board, l layout.Layout) {
 		}
 		x, y := l.HexToPixel(h)
 		drawText(dst, s, bold, size, x-text.Advance(s, face)/2, y-0.9*l.Size, labelCol)
+		drawName(dst, b.SpaceName(h), x, y, l.Size)
+	}
+}
+
+// drawName writes name in up to two lines on a light band in the lower part
+// of the space with center x, y and radius r, shrunk to the space's width.
+func drawName(dst *ebiten.Image, name string, x, y, r float64) {
+	if name == "" {
+		return
+	}
+	lines := []string{name}
+	if i := strings.LastIndex(name, " "); i > 0 {
+		lines = []string{name[:i], name[i+1:]}
+	}
+	size, w := 0.24*r, 0.0
+	for _, s := range lines {
+		w = max(w, text.Advance(s, &text.GoTextFace{Source: regular, Size: size}))
+	}
+	if w > 1.6*r {
+		size, w = size*1.6*r/w, 1.6*r
+	}
+	if size < minLabelFont {
+		return
+	}
+	face := &text.GoTextFace{Source: regular, Size: size}
+	h := float64(len(lines)) * 1.1 * size
+	ty := y + 0.82*r - h
+	vector.FillRect(dst, float32(x-w/2-0.08*r), float32(ty), float32(w+0.16*r), float32(h), nameBg, true)
+	for _, s := range lines {
+		drawText(dst, s, regular, size, x-text.Advance(s, face)/2, ty, labelCol)
+		ty += 1.1 * size
 	}
 }
 

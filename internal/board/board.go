@@ -135,6 +135,7 @@ type Board struct {
 	missions   map[int][]Mission  // mission cards held per player
 	cathedrals map[hex.Hex][]int  // players with a cathedral per cathedral space, bottom first
 	labels     map[hex.Hex]string // "C1", "K1", ... per castle / cathedral space
+	names      map[hex.Hex]string // optional names of castle / cathedral spaces, see SpaceName
 }
 
 //go:embed maps/*.txt
@@ -165,22 +166,37 @@ func LoadFile(path string) (*Board, error) {
 // Adjacent settlement spaces form one settlement.
 // An optional second grid after a line "[2 players]" has the same rows and
 // columns; 'x' there marks a space locked in 2-player games.
+// An optional section after a line "[names]" names castle and cathedral
+// spaces, one per line: "<row> <column> <name>".
 // If the map only breaks the map rules (see validate), Parse returns the
 // board together with the error, so it can still be shown.
 func Parse(name, text string) (*Board, error) {
 	b := &Board{Name: name, Tiles: map[hex.Hex]*Tile{}}
 	sc := bufio.NewScanner(strings.NewReader(text))
-	row, locks := 0, false
+	row, locks, named := 0, false, false
 	for sc.Scan() {
 		line := sc.Text()
 		if strings.HasPrefix(line, "#") {
 			continue
 		}
-		if strings.TrimSpace(line) == twoPlayers {
-			if locks {
-				return nil, fmt.Errorf("%s: %s appears twice", name, twoPlayers)
+		switch strings.TrimSpace(line) {
+		case twoPlayers:
+			if locks || named {
+				return nil, fmt.Errorf("%s: %s must appear once, before %s", name, twoPlayers, namesSection)
 			}
 			row, locks = 0, true
+			continue
+		case namesSection:
+			if named {
+				return nil, fmt.Errorf("%s: %s appears twice", name, namesSection)
+			}
+			named = true
+			continue
+		}
+		if named {
+			if err := b.parseName(line); err != nil {
+				return nil, fmt.Errorf("%s: %w", name, err)
+			}
 			continue
 		}
 		if locks {
@@ -215,6 +231,40 @@ func Parse(name, text string) (*Board, error) {
 
 // twoPlayers starts the grid of spaces locked in 2-player games.
 const twoPlayers = "[2 players]"
+
+// namesSection starts the names of castle and cathedral spaces.
+const namesSection = "[names]"
+
+// parseName reads one line "<row> <column> <name>" of the "[names]" section.
+func (b *Board) parseName(line string) error {
+	if strings.TrimSpace(line) == "" {
+		return nil
+	}
+	f := strings.SplitN(strings.TrimSpace(line), " ", 3)
+	var row, col int
+	if len(f) < 3 || strings.TrimSpace(f[2]) == "" {
+		return fmt.Errorf("%s line %q: want \"<row> <column> <name>\"", namesSection, line)
+	}
+	if _, err := fmt.Sscan(f[0]+" "+f[1], &row, &col); err != nil {
+		return fmt.Errorf("%s line %q: %w", namesSection, line, err)
+	}
+	h := hex.FromOffset(col, row)
+	if t := b.Tiles[h]; t == nil || (t.Kind != Castle && t.Kind != Cathedral) {
+		return fmt.Errorf("%s: row %d, column %d is no castle or cathedral space", namesSection, row, col)
+	}
+	if b.names == nil {
+		b.names = map[hex.Hex]string{}
+	}
+	if _, dup := b.names[h]; dup {
+		return fmt.Errorf("%s: row %d, column %d is named twice", namesSection, row, col)
+	}
+	b.names[h] = strings.TrimSpace(f[2])
+	return nil
+}
+
+// SpaceName returns the name of a castle or cathedral space from the map's
+// "[names]" section, or "".
+func (b *Board) SpaceName(h hex.Hex) string { return b.names[h] }
 
 // parseLocks reads one row of the "[2 players]" grid.
 func (b *Board) parseLocks(line string, row int) error {
@@ -319,7 +369,7 @@ func (b *Board) sortedHexes() []hex.Hex {
 }
 
 // Clone returns a copy of b that can be played on without changing b,
-// e.g. to try out a placement. Settlement areas and labels are shared; they
+// e.g. to try out a placement. Settlement areas, labels and names are shared; they
 // never change. The clone has no mission deck: a trial placement must not
 // reveal the hidden top card, so it draws none.
 func (b *Board) Clone() *Board {

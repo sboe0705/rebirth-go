@@ -26,7 +26,7 @@ go run ./cmd/rebirth                 # new random map on every start
 go run ./cmd/rebirth -seed 42        # reproduce a random map, tile order and computer moves (seed is shown in the window title)
 go run ./cmd/rebirth -players 3      # you + 2 computer players (default: choose 1-4 on the start screen)
 go run ./cmd/rebirth -level hard     # computer players: easy, normal (default) or hard
-go run ./cmd/rebirth -map <name>     # loads internal/board/maps/<name>.txt, e.g. -map example
+go run ./cmd/rebirth -map <name>     # loads internal/board/maps/<name>.txt, e.g. -map example or -map germany
 go run ./cmd/rebirth -map <file>     # loads a map file from anywhere, e.g. -map ~/maps/mine.txt
 go run ./cmd/rebirth -lax -map <m>   # also loads maps that break the map rules (problems are printed as warnings)
 
@@ -194,7 +194,22 @@ With 2 players a locked space is drawn as a grey tile with a cross and counts as
 
 With 1, 3 or 4 players the grid is ignored.
 
-Castles and cathedrals have no names; they are numbered (`C1…`, `K1…`, see mission cards).
+Castles and cathedrals are numbered (`C1…`, `K1…`, see mission cards).
+They can also get a name in a section after a line `[names]` (after the `[2 players]` grid, if any), one per line: `<row> <column> <name>`, counted like the errors above.
+The name is drawn on the space and shown with its number, e.g. "Tiles around castle C9 Wartburg".
+
+```
+[names]
+9 5 Wartburg
+14 3 Kloster Maulbronn
+```
+
+### Germany map
+
+`-map germany` is a map of Germany: 21 real castles and 9 real monasteries (as cathedral spaces) roughly where they are, with their names,
+cities as settlements (harbors at the sea ports), coal and lignite regions as energy, farmland as food and wind collectors on the North Sea and Baltic coast.
+Some castles and monasteries were moved by one space so that they don't touch each other.
+In 2-player games 4 border regions (Netherlands, Czech Republic, Poland, Black Forest) of 8 spaces each are locked.
 
 New space kinds: `internal/board/board.go` (`Kind`, `kindChars`) plus a color in `internal/render/render.go` and an icon in `internal/render/icons.go`.
 
