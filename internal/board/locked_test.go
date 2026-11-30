@@ -55,8 +55,9 @@ func TestBlockedPlacement(t *testing.T) {
 }
 
 func TestBlockedScoring(t *testing.T) {
-	// medium settlement with one locked space, blocked castle next to a food space
-	b, err := Parse("t", "SSOCF\n[2 players]\n.x.x")
+	// medium settlement with one locked space, blocked castle next to a food space;
+	// the second row connects the spaces that are not locked
+	b, err := Parse("t", "SSOCF\nOOOOO\n[2 players]\n.x.x")
 	if err != nil {
 		t.Fatal(err)
 	}

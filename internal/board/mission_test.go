@@ -103,7 +103,7 @@ func TestCathedralVisit(t *testing.T) {
 		t.Error("empty deck: want a cathedral but no card")
 	}
 
-	locked, err := Parse("t", "OKO\n[2 players]\n.x.")
+	locked, err := Parse("t", "OKO\nOOO\n[2 players]\n.x.")
 	if err != nil {
 		t.Fatal(err)
 	}

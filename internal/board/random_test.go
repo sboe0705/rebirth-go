@@ -102,35 +102,47 @@ func TestDefaultRandomLikeScotland(t *testing.T) {
 // in 4-5 groups of similar size, no settlement locked completely.
 func TestRandomLocked(t *testing.T) {
 	o := DefaultRandom
-	groups := map[int]int{}
+	groups, islands := map[int]int{}, 0
 	for seed := uint64(0); seed < 300; seed++ {
 		b, err := Random(seed, o)
 		if err != nil {
 			t.Fatalf("seed %d: %v", seed, err)
 		}
 		main := largestComponent(b)
-		locked := &Board{Tiles: map[hex.Hex]*Tile{}}
+		locked, onMain := 0, &Board{Tiles: map[hex.Hex]*Tile{}}
 		for h, tl := range b.Tiles {
+			if !main[h] && !tl.Locked {
+				t.Fatalf("seed %d: island space %v not locked", seed, h)
+			}
 			if tl.Locked {
-				if !main[h] {
-					t.Fatalf("seed %d: locked space %v off the main land", seed, h)
+				locked++
+				if main[h] {
+					onMain.Tiles[h] = tl
 				}
-				locked.Tiles[h] = tl
+			}
+			if !main[h] {
+				islands++
 			}
 		}
-		if len(locked.Tiles) != o.Locked {
-			t.Fatalf("seed %d: %d locked spaces", seed, len(locked.Tiles))
+		if locked != o.Locked {
+			t.Fatalf("seed %d: %d locked spaces", seed, locked)
 		}
-		sizes := components(locked)
+		if n := b.openParts(); n != 1 {
+			t.Fatalf("seed %d: open spaces form %d parts", seed, n)
+		}
+		sizes := components(onMain)
 		if len(sizes) < o.LockGroupsMin || len(sizes) > o.LockGroupsMax || slices.Max(sizes)-slices.Min(sizes) > 1 {
 			t.Fatalf("seed %d: locked groups %v", seed, sizes)
 		}
 		groups[len(sizes)]++
 		for _, a := range b.Settlements {
-			if !slices.ContainsFunc(a.Spaces, func(h hex.Hex) bool { return !b.Tiles[h].Locked }) {
-				t.Fatalf("seed %d: settlement locked completely", seed)
+			if main[a.Spaces[0]] && !slices.ContainsFunc(a.Spaces, func(h hex.Hex) bool { return !b.Tiles[h].Locked }) {
+				t.Fatalf("seed %d: settlement on the main land locked completely", seed)
 			}
 		}
+	}
+	if islands == 0 {
+		t.Error("no map with islands")
 	}
 	for n := o.LockGroupsMin; n <= o.LockGroupsMax; n++ {
 		if groups[n] == 0 {

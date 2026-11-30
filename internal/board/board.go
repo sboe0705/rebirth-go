@@ -298,7 +298,8 @@ func (b *Board) Blocked(h hex.Hex) bool {
 // are never adjacent to each other, except a castle next to a cathedral;
 // harbors and wind collectors are at the
 // coast, harbors only on settlement spaces (at most one per settlement),
-// wind collectors never on settlement spaces.
+// wind collectors never on settlement spaces; the spaces not locked in
+// 2-player games are connected, so islands are locked completely.
 func (b *Board) validate() error {
 	var errs []error
 	for _, h := range b.sortedHexes() {
@@ -333,6 +334,9 @@ func (b *Board) validate() error {
 		if bonus > 1 {
 			errs = append(errs, fmt.Errorf("settlement at %s has %d harbors, max 1", Pos(first), bonus))
 		}
+	}
+	if n := b.openParts(); n > 1 {
+		errs = append(errs, fmt.Errorf("the spaces not locked in 2-player games form %d separate parts, want 1 (lock islands completely)", n))
 	}
 	return errors.Join(errs...)
 }
@@ -433,4 +437,40 @@ func abs(x int) int {
 		return -x
 	}
 	return x
+}
+
+// openParts returns the number of connected parts that the spaces not locked
+// in 2-player games form; 0 if no space is locked.
+func (b *Board) openParts() int {
+	open := map[hex.Hex]bool{}
+	locked := false
+	for h, t := range b.Tiles {
+		if t.Locked {
+			locked = true
+		} else {
+			open[h] = true
+		}
+	}
+	if !locked {
+		return 0
+	}
+	parts := 0
+	for _, start := range b.sortedHexes() {
+		if !open[start] {
+			continue
+		}
+		parts++
+		delete(open, start)
+		for stack := []hex.Hex{start}; len(stack) > 0; {
+			h := stack[len(stack)-1]
+			stack = stack[:len(stack)-1]
+			for _, x := range h.Neighbors() {
+				if open[x] {
+					delete(open, x)
+					stack = append(stack, x)
+				}
+			}
+		}
+	}
+	return parts
 }

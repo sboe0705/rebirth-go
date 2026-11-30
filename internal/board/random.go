@@ -23,8 +23,8 @@ type RandomOptions struct {
 	MaxIslands     int   // 0..MaxIslands islands besides the main land
 	IslandMin      int   // island size range
 	IslandMax      int
-	Locked         int // main land spaces locked in 2-player games
-	LockGroupsMin  int // locked spaces form LockGroupsMin..LockGroupsMax groups of similar size
+	Locked         int // spaces locked in 2-player games: all island spaces, the rest on the main land
+	LockGroupsMin  int // locked main land spaces form LockGroupsMin..LockGroupsMax groups of similar size
 	LockGroupsMax  int
 }
 
@@ -275,13 +275,25 @@ func randomBoard(rng *rand.Rand, o RandomOptions) (*Board, error) {
 	return b, nil
 }
 
-// lockGroups locks o.Locked spaces of the main land for 2-player games:
-// 4 or 5 (LockGroupsMin..LockGroupsMax) compact groups whose sizes differ by
-// at most 1. Each group starts at the coast, far from the others; groups never
-// touch and no settlement is locked completely.
+// lockGroups locks o.Locked spaces for 2-player games: every island
+// completely, so the open spaces stay connected, and the rest on the main
+// land in 4 or 5 (LockGroupsMin..LockGroupsMax) compact groups whose sizes
+// differ by at most 1. Each group starts at the coast, far from the others;
+// groups never touch, never cut the open main land apart and no settlement
+// on the main land is locked completely.
 func lockGroups(rng *rand.Rand, b *Board, mainland []hex.Hex, o RandomOptions) error {
 	if o.Locked == 0 {
 		return nil
+	}
+	var islands []hex.Hex
+	for _, h := range b.sortedHexes() {
+		if !slices.Contains(mainland, h) {
+			islands = append(islands, h)
+		}
+	}
+	locked := o.Locked - len(islands)
+	if locked < 0 {
+		return fmt.Errorf("%d island spaces, but only %d locked spaces", len(islands), o.Locked)
 	}
 	n := max(1, o.LockGroupsMin)
 	if o.LockGroupsMax > n {
@@ -289,8 +301,8 @@ func lockGroups(rng *rand.Rand, b *Board, mainland []hex.Hex, o RandomOptions) e
 	}
 	sizes := make([]int, n)
 	for i := range sizes {
-		sizes[i] = o.Locked / n
-		if i < o.Locked%n {
+		sizes[i] = locked / n
+		if i < locked%n {
 			sizes[i]++
 		}
 	}
@@ -344,7 +356,7 @@ func lockGroups(rng *rand.Rand, b *Board, mainland []hex.Hex, o RandomOptions) e
 				group[x] = id
 				spaces = append(spaces, x)
 			}
-			if len(spaces) == size && !locksSettlement(b, group) {
+			if len(spaces) == size && !locksSettlement(b, group) && openConnected(mainland, group) {
 				starts = append(starts, start)
 				placed = true
 				continue
@@ -360,7 +372,40 @@ func lockGroups(rng *rand.Rand, b *Board, mainland []hex.Hex, o RandomOptions) e
 	for h := range group {
 		b.Tiles[h].Locked = true
 	}
+	for _, h := range islands {
+		b.Tiles[h].Locked = true
+	}
 	return nil
+}
+
+// openConnected reports whether the spaces of land that are not in group
+// are connected.
+func openConnected(land []hex.Hex, group map[hex.Hex]int) bool {
+	open := map[hex.Hex]bool{}
+	for _, h := range land {
+		if _, ok := group[h]; !ok {
+			open[h] = true
+		}
+	}
+	n := len(open)
+	for _, start := range land {
+		if !open[start] {
+			continue
+		}
+		seen := map[hex.Hex]bool{start: true}
+		for stack := []hex.Hex{start}; len(stack) > 0; {
+			h := stack[len(stack)-1]
+			stack = stack[:len(stack)-1]
+			for _, x := range h.Neighbors() {
+				if open[x] && !seen[x] {
+					seen[x] = true
+					stack = append(stack, x)
+				}
+			}
+		}
+		return len(seen) == n
+	}
+	return true
 }
 
 // locksSettlement reports whether all spaces of a settlement are in group.

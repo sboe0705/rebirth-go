@@ -41,8 +41,8 @@ ESFSOEECO
 .......xx
 ..xx....xx
 ...x
-...xxx
 ...xx
+..xxx
 .
 [names]
 # row column name (counted from 0 without comment lines)

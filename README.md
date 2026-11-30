@@ -172,11 +172,13 @@ Map rules (checked when loading and for random maps; all violations are reported
 - settlements have at most 4 spaces,
 - harbors and wind collectors are only at the coast (space next to water),
 - harbors only on settlement spaces, at most one per settlement; wind collectors never on settlement spaces,
-- castles, cathedrals and round towers (`C`/`K`/`R`) are never adjacent to each other, except a castle next to a cathedral.
+- castles, cathedrals and round towers (`C`/`K`/`R`) are never adjacent to each other, except a castle next to a cathedral,
+- the spaces not locked in 2-player games are connected, so islands are locked completely (see below).
 
 ### Spaces locked in 2-player games
 
 In a 2-player game some spaces are covered with neutral tiles (SCO p. 2). Mark them in a second grid after a line `[2 players]`, with the same rows and columns as the map above it: `x` = locked, `.` or space = not locked. Any space can be locked, including castles and cathedrals.
+The spaces that are not locked must be connected (a map rule), so islands are locked completely.
 
 ```
 .OFESOO.
@@ -214,7 +216,7 @@ some were moved by one or two spaces so that they don't touch each other, every 
 The outline was generated from Germany's border (the 143 hexes that lie most inside it).
 Cities are settlements (harbors at the sea ports, in Bremen and in Duisburg, the Rhine port), coal and lignite regions and Alpine hydro power are energy,
 farmland is food, and the North Sea coast has wind collectors.
-In 2-player games 4 border regions (Netherlands, Czech Republic, Poland, Black Forest) of 8 spaces each are locked.
+In 2-player games 4 border regions (Netherlands, Czech Republic, Poland, Black Forest) of 8 spaces each are locked; the rest stays connected.
 
 ## Random maps
 
@@ -223,8 +225,9 @@ In 2-player games 4 border regions (Netherlands, Czech Republic, Poland, Black F
 19 settlements (6 small, 9 medium, 4 large) that never touch each other, 8 harbors in different settlements at the coast,
 no wind collectors, 31 food and 31 energy spaces, and the rest empty.
 The land is a compact random shape plus 0–2 islands of 5–7 spaces that are 1–2 rows of water off the coast and touch no other land.
-For 2-player games 32 main land spaces are locked (as on the Scotland map), in 4 or 5 compact groups of similar size (sizes differ by at most 1)
-that start at the coast far apart from each other, never touch and never lock a settlement completely.
+For 2-player games 32 spaces are locked (as on the Scotland map): all islands completely, so the open spaces stay connected,
+and the rest of the main land in 4 or 5 compact groups of similar size (sizes differ by at most 1)
+that start at the coast far apart from each other, never touch, never cut the open main land apart and never lock a settlement completely.
 The same seed always gives the same map.
 
 ## Structure
