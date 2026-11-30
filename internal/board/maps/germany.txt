@@ -1,78 +1,77 @@
 # Germany map with the space counts of the Scotland map: castles (C) and monasteries (K) at their real places,
 # cities as settlements, coal and lignite regions and Alpine hydro power as energy, farmland as food,
-# wind collectors at the North Sea, the Müritz as a lake.
+# wind collectors at the North Sea. Generated from Germany's border, then checked by hand.
 # Space kinds: O empty, F food, E energy, S settlement, C castle, K cathedral (monastery), . no space.
 # Lowercase = "+1" space at the coast: s = settlement with harbor, e = energy with wind collector.
 # Odd rows are shifted right by half a tile (odd-r).
-....F
-...sC....s
-....esF.KFF
-..esFFCsSCs
-..sEFSSF.EE
-.EFFSOFFFK
-..ESCOSFFSSO
-.sOSOCSFOSE
-.SSCKOFESEEC
-.CEOECEESCSS
-SEEEOEEEEE
-SCFSOECE
-..KSOCSSC
-.EECFFCOO
-.OCKSFFKC
-..FSFFEEE
-..FFCFSSC
-..OKFFKS
-.....FCE
-.....O
+.
+....sF
+....eCs..SF
+....EFFKsFs
+..sesFSCFFCE
+..EFFSSFFSK
+..sSFCOFFSSO
+.EEFSSCFCOEE
+.sSECKFFESES
+SCEOOOOESECS
+.ESOOOCEECO
+ESFSOEECO
+.OCKSCEEO
+.EECFFCSO
+..EFKCFSCE
+...SSFFKEE
+...FCFFSSC
+..SFKFCSE
+......EK
 [2 players]
 # x = covered by a neutral tile in 2-player games: border regions
 .
 .
 .
 .
-..........x
-.xxx.....x
-..x......xxx
-.xx......xx
-.xx........x
+...........x
+..x.......x
+..x.......xx
+.xx......xxx
+.xxx.......x
+.x
 .
-........xx
-.......x
 .......xx
 .......xx
-........x
-..xx
-..xxx
-..xxx
+.......xx
+..xx....xx
+...x
+...xxx
+...xx
 .
 [names]
 # row column name (counted from 0 without comment lines)
-1 4 Schloss Gottorf
-2 8 Kloster Doberan
-3 6 Schweriner Schloss
-3 9 Burg Stargard
-5 9 Kloster Chorin
-6 4 Schloss Marienburg
-7 5 Schloss Wernigerode
-8 3 Wewelsburg
-8 4 Kloster Corvey
-8 11 Festung Königstein
+2 5 Schloss Gottorf
+3 7 Kloster Doberan
+4 7 Schweriner Schloss
+4 10 Burg Stargard
+5 10 Kloster Chorin
+6 5 Schloss Marienburg
+7 6 Schloss Wernigerode
+7 8 Burg Eisenhardt
+8 4 Wewelsburg
+8 5 Kloster Corvey
 9 1 Schloss Burg
-9 5 Wartburg
-9 9 Albrechtsburg
-11 1 Burg Eltz
-11 6 Veste Coburg
-12 2 Kloster Eberbach
+9 10 Albrechtsburg
+10 6 Wartburg
+10 9 Festung Königstein
+11 7 Veste Coburg
+12 2 Burg Eltz
+12 3 Kloster Eberbach
 12 5 Festung Marienberg
-12 8 Burg Rabenstein
 13 3 Heidelberger Schloss
 13 6 Kaiserburg Nürnberg
-14 2 Burg Trifels
-14 3 Kloster Maulbronn
-14 7 Kloster Weltenburg
+14 4 Kloster Maulbronn
+14 5 Burg Trifels
 14 8 Burg Trausnitz
+15 7 Kloster Weltenburg
 16 4 Burg Hohenzollern
-16 8 Burg zu Burghausen
-17 3 Kloster Reichenau
-17 6 Kloster Ettal
-18 6 Neuschwanstein
+16 9 Burg zu Burghausen
+17 4 Kloster Reichenau
+17 6 Neuschwanstein
+18 7 Kloster Ettal
