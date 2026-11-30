@@ -207,7 +207,7 @@ The name is drawn on the space and shown with its number, e.g. "Tiles around cas
 ### Germany map
 
 `-map germany` is a map of Germany: 21 real castles and 9 real monasteries (as cathedral spaces) roughly where they are, with their names,
-cities as settlements (harbors at the sea ports), coal and lignite regions as energy, farmland as food and wind collectors on the North Sea and Baltic coast.
+cities as settlements (harbors at the sea ports), coal and lignite regions and Alpine hydro power as energy, farmland as food and wind collectors on the North Sea and Baltic coast.
 Some castles and monasteries were moved by one space so that they don't touch each other.
 In 2-player games 4 border regions (Netherlands, Czech Republic, Poland, Black Forest) of 8 spaces each are locked.
 

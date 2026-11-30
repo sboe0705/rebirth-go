@@ -192,6 +192,16 @@ func TestLoadGermany(t *testing.T) {
 			if b.SpaceName(h) == "" {
 				t.Errorf("%v %s has no name", tl.Kind, b.Label(h))
 			}
+			// like on the Scotland map, no castle can be taken with fewer than 4 tiles
+			n := 0
+			for _, m := range h.Neighbors() {
+				if x := b.Tiles[m]; x != nil && x.Kind.Buildable() {
+					n++
+				}
+			}
+			if tl.Kind == Castle && n < 4 {
+				t.Errorf("castle %s has only %d buildable neighbors", b.Title(h), n)
+			}
 			named++
 		}
 	}
