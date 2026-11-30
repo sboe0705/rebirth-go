@@ -210,7 +210,7 @@ The name is drawn on the space and shown with its number, e.g. "Tiles around cas
 19 settlements of sizes 6 × 1, 9 × 2 and 4 × 3, 8 harbors, 31 food, 31 energy and 16 empty spaces, 32 locked in 2-player games),
 so it suits the players' tiles in the same way.
 Its 21 castles and 8 monasteries (as cathedral spaces) are real ones, roughly where they are, with their names;
-some were moved by one space so that they don't touch each other, and every castle has at least 4 buildable neighbors.
+some were moved by one space so that they don't touch each other, every castle has at least 4 buildable neighbors and every space at least 2 neighbors.
 Cities are settlements (harbors at the sea ports and in Duisburg, the Rhine port), coal and lignite regions and Alpine hydro power are energy,
 farmland is food, the North Sea coast has wind collectors, and the Müritz is a lake.
 In 2-player games 4 border regions (Netherlands, Czech Republic, Poland, Black Forest) of 8 spaces each are locked.

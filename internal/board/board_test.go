@@ -190,6 +190,9 @@ func TestLoadGermany(t *testing.T) {
 	}
 	named := 0
 	for h, tl := range b.Tiles {
+		if n := landNeighbors(b, h); n < 2 {
+			t.Errorf("space %s has only %d neighbors", Pos(h), n)
+		}
 		if tl.Kind == Castle || tl.Kind == Cathedral {
 			if b.SpaceName(h) == "" {
 				t.Errorf("%v %s has no name", tl.Kind, b.Label(h))

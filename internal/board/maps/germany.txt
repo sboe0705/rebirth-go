@@ -6,13 +6,13 @@
 # Odd rows are shifted right by half a tile (odd-r).
 ....F
 ...sC....s
-....esF.KF
+....esF.KFF
 ..esFFCsSCs
 ..sEFSSF.EE
 .EFFSOFFFK
-..FSCOSFFSSO
+..ESCOSFFSSO
 .sOSOCSFOSE
-ESSCKOFESEEC
+.SSCKOFESEEC
 .CEOECEESCSS
 SEEEOEEEEE
 SCFSOECE
@@ -31,10 +31,10 @@ SCFSOECE
 .
 .
 ..........x
-.xx......x
+.xxx.....x
 ..x......xxx
 .xx......xx
-xxx........x
+.xx........x
 .
 ........xx
 .......x
