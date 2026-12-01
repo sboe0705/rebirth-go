@@ -75,7 +75,7 @@ func TestRandomUsesAllSpaces(t *testing.T) {
 }
 
 func TestLevelStrategy(t *testing.T) {
-	want := map[Level]string{Easy: "random", Normal: "greedy", Hard: "random"}
+	want := map[Level]string{Easy: "random", Normal: "greedy", Hard: "castellan"}
 	for _, l := range Levels {
 		if got := l.Strategy().Name(); got != want[l] {
 			t.Errorf("%v.Strategy() = %s, want %s", l, got, want[l])

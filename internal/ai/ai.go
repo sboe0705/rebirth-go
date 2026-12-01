@@ -27,7 +27,7 @@ type Level int
 const (
 	Easy   Level = iota // Random
 	Normal              // Greedy
-	Hard                // for now the same as Easy
+	Hard                // Castellan
 )
 
 // Levels lists all levels from weakest to strongest.
@@ -47,8 +47,11 @@ func (l Level) String() string {
 
 // Strategy returns the strategy that plays on level l.
 func (l Level) Strategy() Strategy {
-	if l == Normal {
+	switch l {
+	case Normal:
 		return Greedy{}
+	case Hard:
+		return Castellan{}
 	}
 	return Random{}
 }

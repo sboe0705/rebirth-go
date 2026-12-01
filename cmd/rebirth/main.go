@@ -322,7 +322,7 @@ func main() {
 	mapName := flag.String("map", "random", `"random", name of an embedded map (internal/board/maps/<name>.txt) or path to a map file (contains "/" or ends in ".txt")`)
 	seed := flag.Uint64("seed", 0, "seed for the random map, the tile order and the computer moves (0 = new random seed)")
 	players := flag.Int("players", 0, fmt.Sprintf("number of players 1-%d: you + computer players (0 = choose at start)", maxPlayers))
-	level := flag.String("level", "normal", "computer players: easy (random), normal (most points now) or hard (for now like easy)")
+	level := flag.String("level", "normal", "computer players: easy (random), normal (most points now) or hard (most points, aims for castles)")
 	lax := flag.Bool("lax", false, "also load maps that break the map rules; the problems are printed as warnings")
 	simulate := flag.String("simulate", "", `play games without window between computer strategies, one player each, e.g. "random,greedy,greedy"; prints the wins`)
 	games := flag.Int("games", 100, "number of games for -simulate")
