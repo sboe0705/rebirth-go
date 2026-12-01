@@ -93,3 +93,47 @@ func TestParseLevel(t *testing.T) {
 		t.Error("ParseLevel(insane): no error")
 	}
 }
+
+func TestCastellanSecuresCastle(t *testing.T) {
+	// Player 0 holds castle C (col 5) with col 4; col 6 is free, so the castle
+	// is contested. Col 2 scores 3, col 6 only 1 but makes the castle safe.
+	b := parse(t, "OOO.OCO")
+	for _, col := range []int{0, 1, 4} {
+		if err := b.Place(hex.FromOffset(col, 0), board.FoodFacility); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rng := rand.New(rand.NewPCG(1, 2))
+	c := board.Chip{Piece: board.FoodFacility}
+	if h := (Greedy{}).Choose(b, c, 0, rng); h != hex.FromOffset(2, 0) {
+		t.Fatalf("Greedy = %v, want col 2", h)
+	}
+	if h := (Castellan{}).Choose(b, c, 0, rng); h != hex.FromOffset(6, 0) {
+		t.Fatalf("Castellan = %v, want col 6", h)
+	}
+}
+
+func TestBishopVisitsCathedral(t *testing.T) {
+	// Col 2 scores 3; col 4 or 6 score 1 but put a cathedral on K and draw a card.
+	b := parse(t, "OOO.OKO")
+	b.SetDeck([]board.Mission{{Kind: board.CathedralBonus}})
+	for _, col := range []int{0, 1} {
+		if err := b.Place(hex.FromOffset(col, 0), board.FoodFacility); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rng := rand.New(rand.NewPCG(1, 2))
+	c := board.Chip{Piece: board.FoodFacility}
+	if h := (Greedy{}).Choose(b, c, 0, rng); h != hex.FromOffset(2, 0) {
+		t.Fatalf("Greedy = %v, want col 2", h)
+	}
+	for range 20 {
+		if h := (Bishop{}).Choose(b, c, 0, rng); h != hex.FromOffset(4, 0) && h != hex.FromOffset(6, 0) {
+			t.Fatalf("Bishop = %v, want col 4 or 6", h)
+		}
+	}
+	b.SetDeck(nil) // no cards left: the cathedral is worth nothing
+	if h := (Bishop{}).Choose(b, c, 0, rng); h != hex.FromOffset(2, 0) {
+		t.Fatalf("Bishop without cards = %v, want col 2", h)
+	}
+}

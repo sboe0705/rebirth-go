@@ -151,20 +151,21 @@ func (b *Board) Fulfilled(m Mission, p int) bool {
 	if m.Kind == CathedralBonus {
 		return true
 	}
-	mine := b.missionCount(m, p)
+	mine := b.MissionCount(m, p)
 	if mine == 0 {
 		return false
 	}
 	for q := range max(b.Players, 1) {
-		if q != p && b.missionCount(m, q) > mine {
+		if q != p && b.MissionCount(m, q) > mine {
 			return false
 		}
 	}
 	return true
 }
 
-// missionCount is player p's value for the condition of mission m.
-func (b *Board) missionCount(m Mission, p int) int {
+// MissionCount is player p's value for the condition of mission m, e.g.
+// the size of p's largest food group for "Largest food facility".
+func (b *Board) MissionCount(m Mission, p int) int {
 	switch m.Kind {
 	case FoodGroups, EnergyGroups, LargestFood, LargestEnergy:
 		f := FoodFacility

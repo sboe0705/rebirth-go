@@ -11,7 +11,7 @@ import (
 )
 
 // Strategies lists all strategies by name.
-var Strategies = []Strategy{Random{}, Greedy{}}
+var Strategies = []Strategy{Random{}, Greedy{}, Castellan{}, Bishop{}}
 
 // ParseStrategies returns the strategies named in a comma-separated list,
 // e.g. "random,greedy,greedy".

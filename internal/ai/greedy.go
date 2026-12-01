@@ -17,7 +17,14 @@ type Greedy struct{}
 func (Greedy) Name() string { return "greedy" }
 
 func (Greedy) Choose(b *board.Board, c board.Chip, p int, rng *rand.Rand) hex.Hex {
-	before := b.Score(p).Total()
+	return bestBy(b, c, p, rng, func(b *board.Board) int { return b.Score(p).Total() })
+}
+
+// bestBy tries chip c of player p on every allowed space and returns the one
+// whose board value rates highest; ties are broken at random. value rates
+// p's position on a board (in any unit, higher is better); it must be an
+// integer so the ratings don't depend on map order.
+func bestBy(b *board.Board, c board.Chip, p int, rng *rand.Rand, value func(*board.Board) int) hex.Hex {
 	var top []hex.Hex
 	most := 0
 	for _, h := range b.FreeSpaces(c.Piece) {
@@ -25,12 +32,23 @@ func (Greedy) Choose(b *board.Board, c board.Chip, p int, rng *rand.Rand) hex.He
 		if err := t.PlaceChip(h, c, p); err != nil {
 			continue // FreeSpaces only lists allowed spaces
 		}
-		switch gain := t.Score(p).Total() - before; {
-		case len(top) == 0 || gain > most:
-			top, most = []hex.Hex{h}, gain
-		case gain == most:
+		switch v := value(t); {
+		case len(top) == 0 || v > most:
+			top, most = []hex.Hex{h}, v
+		case v == most:
 			top = append(top, h)
 		}
 	}
 	return top[rng.IntN(len(top))]
+}
+
+// spaces returns the spaces of kind k that are in play (not locked).
+func spaces(b *board.Board, k board.Kind) []hex.Hex {
+	var out []hex.Hex
+	for h, t := range b.Tiles {
+		if t.Kind == k && !b.Blocked(h) {
+			out = append(out, h)
+		}
+	}
+	return out
 }

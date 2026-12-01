@@ -65,6 +65,10 @@ Each level plays a strategy from `internal/ai` (interface `ai.Strategy`, so stra
 - **normal** – `Greedy`: the space that raises its points (as if the game ended now, castles, open settlements and its own mission cards included) the most with this tile; no planning ahead, ties at random,
 - **hard** – for now `Random` like easy.
 
+More strategies, so far only for `-simulate`:
+- `castellan` – like `greedy`, but aims to hold many castles at game end: castle points count twice, by outlook – fully for a castle held with a safe lead (the free spaces around it can't overturn it), 60–90 % for a contested one, 20–40 % for one still to win,
+- `bishop` – like `greedy`, but goes for cathedrals and mission cards: an own cathedral counts as a card worth 4 points while the deck has cards, held cards count twice – fulfilled ones fully, the others up to half by how close it is to the leader.
+
 `-simulate` plays games without window between strategies, one player per strategy in the list (1–4).
 Each game gets its own seed derived from `-seed` (and a new random map unless `-map` is given); the seats rotate from game to game, so every strategy starts equally often.
 The report shows per strategy the games won alone, the games won together with others (ties) and the average final points:
