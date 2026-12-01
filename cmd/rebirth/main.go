@@ -6,6 +6,7 @@ import (
 	"log"
 	"maps"
 	"math/rand/v2"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -32,9 +33,6 @@ const (
 type player struct {
 	name     string
 	computer bool
-	supply   *board.Supply
-	hand     board.Chip
-	hasHand  bool
 }
 
 // move is a placement for the move log.
@@ -50,12 +48,11 @@ type game struct {
 	hud     layout.HUD
 	w, h    int // current screen size; the layout is refitted when it changes
 	seed    uint64
-	level   ai.Level   // computer players' strength, chosen on the start screen
-	rng     *rand.Rand // computer players' choices
-	players []*player  // nil until the number of players is chosen
-	turn    int        // index of the player to move
-	wait    int        // ticks until the computer player to move places
-	over    bool       // all supplies empty, game ended
+	level   ai.Level    // computer players' strength, chosen on the start screen
+	play    *board.Game // turns, supplies and hands; nil until the number of players is chosen
+	players []*player   // names, same order as play.Players
+	seen    int         // discards in play.Discards already announced
+	wait    int         // ticks until the computer player to move places
 	hover   hex.Hex
 	moves   []move // newest first, at most logLen
 	msg     string
@@ -69,75 +66,46 @@ type game struct {
 // say shows message s for a few seconds.
 func (g *game) say(s string) { g.msg, g.msgT = s, msgTicks }
 
-// start sets up n players: the user and n-1 computer players, each with an
-// own shuffled supply, and gives the first turn to the user.
+// start sets up n players: the user and n-1 computer players; the user
+// moves first.
 func (g *game) start(n int) {
-	g.board.Players = n
-	g.rng = rand.New(rand.NewPCG(g.seed, 0x9e3779b97f4a7c15))
 	for i := range n {
-		p := &player{name: "You", supply: board.NewSupplyFor(g.seed+uint64(i)*0x632be59bd9b4e019, n)}
+		p := &player{name: "You"}
 		if i > 0 {
 			p.name, p.computer = fmt.Sprintf("Computer %d", i), true
 		}
 		g.players = append(g.players, p)
 	}
-	g.board.SetDeck(board.NewDeck(g.board, g.seed^0x5851f42d4c957f2d))
-	g.turn = n - 1
-	g.nextTurn()
+	g.play = board.NewGame(g.board, n, g.seed)
+	g.afterTurn()
 }
 
-// refill makes sure p holds a tile that fits on the board. Tiles that fit
-// nowhere are discarded (the rules don't cover this case).
-func (g *game) refill(p *player) {
-	if p.hasHand && g.board.CanPlaceAnywhere(p.hand.Piece) {
-		return
-	}
-	if p.hasHand {
-		g.say(fmt.Sprintf("%s: %v fits nowhere, discarded", p.name, p.hand))
-	}
-	for {
-		c, ok := p.supply.Draw()
-		if !ok {
-			p.hasHand, p.hand = false, board.Chip{}
-			return
-		}
-		if g.board.CanPlaceAnywhere(c.Piece) {
-			p.hand, p.hasHand = c, true
-			return
-		}
-		g.say(fmt.Sprintf("%s: drawn %v fits nowhere, discarded", p.name, c))
-	}
-}
-
-// nextTurn passes the turn clockwise to the next player who still has a
-// tile; the game is over when nobody has one.
-func (g *game) nextTurn() {
-	n := len(g.players)
-	for i := 1; i <= n; i++ {
-		t := (g.turn + i) % n
-		if g.refill(g.players[t]); g.players[t].hasHand {
-			g.turn, g.wait = t, computerDelay
-			return
+// afterTurn announces discarded tiles and starts the next computer player's pause.
+func (g *game) afterTurn() {
+	for _, d := range g.play.Discards[g.seen:] {
+		if d.Drawn {
+			g.say(fmt.Sprintf("%s: drawn %v fits nowhere, discarded", g.players[d.Player].name, d.Chip))
+		} else {
+			g.say(fmt.Sprintf("%s: %v fits nowhere, discarded", g.players[d.Player].name, d.Chip))
 		}
 	}
-	g.over = true
+	g.seen = len(g.play.Discards)
+	g.wait = computerDelay
 }
 
 // place puts the current player's tile at h, draws a new one and ends the turn.
 func (g *game) place(h hex.Hex) error {
-	p := g.players[g.turn]
+	turn, hand := g.play.Turn, g.play.Players[g.play.Turn].Hand
 	cards := len(g.board.Missions(0))
-	if err := g.board.PlaceChip(h, p.hand, g.turn); err != nil {
+	if err := g.play.Place(h); err != nil {
 		return err
 	}
 	if ms := g.board.Missions(0); len(ms) > cards {
 		g.say("New mission card: " + g.board.MissionName(ms[len(ms)-1]))
 	}
-	g.moves = append([]move{{g.turn, p.hand, g.board.LastGains()}}, g.moves...)
+	g.moves = append([]move{{turn, hand, g.board.LastGains()}}, g.moves...)
 	g.moves = g.moves[:min(len(g.moves), logLen)]
-	p.hasHand = false
-	g.refill(p)
-	g.nextTurn()
+	g.afterTurn()
 	return nil
 }
 
@@ -167,13 +135,12 @@ func (g *game) Update() error {
 			g.hoverMission = i
 		}
 	}
-	if g.over {
+	if g.play.Over {
 		return nil
 	}
-	p := g.players[g.turn]
-	if p.computer {
+	if g.players[g.play.Turn].computer {
 		if g.wait--; g.wait <= 0 {
-			if err := g.place(ai.Choose(g.board, p.hand, g.turn, g.level, g.rng)); err != nil {
+			if err := g.place(g.level.Strategy().Choose(g.board, g.play.Players[g.play.Turn].Hand, g.play.Turn, g.play.Rand)); err != nil {
 				return err // refill guarantees a free space
 			}
 		}
@@ -183,7 +150,7 @@ func (g *game) Update() error {
 		return nil
 	}
 	if err := g.place(g.hover); err != nil {
-		g.say(fmt.Sprintf("Cannot place %v: %v", p.hand, err))
+		g.say(fmt.Sprintf("Cannot place %v: %v", g.play.Players[g.play.Turn].Hand, err))
 	}
 	return nil
 }
@@ -199,9 +166,9 @@ func (g *game) Draw(screen *ebiten.Image) {
 			1.2*f, float64(g.w)/2, float64(g.h)/2, float64(g.w)-2*g.hud.Gap, 1)
 		return
 	}
-	p := g.players[g.turn]
-	if !g.over && !p.computer && g.board.Tiles[g.hover] != nil {
-		render.DrawHover(screen, g.layout, g.hover, p.hand.Piece, g.board.CanPlace(g.hover, p.hand.Piece) == nil)
+	hand := g.play.Players[g.play.Turn].Hand
+	if !g.play.Over && !g.players[g.play.Turn].computer && g.board.Tiles[g.hover] != nil {
+		render.DrawHover(screen, g.layout, g.hover, hand.Piece, g.board.CanPlace(g.hover, hand.Piece) == nil)
 	}
 	for i := range g.players {
 		render.DrawPanel(screen, g.hud.Panels[i], f, g.panel(i))
@@ -222,7 +189,7 @@ func (g *game) Draw(screen *ebiten.Image) {
 	l, r := g.hud.Panels[0], g.hud.Panels[3]
 	cx, cy, mw := (l.X+l.W+r.X)/2, l.Y+l.H-2*f, r.X-l.X-l.W-2*g.hud.Gap
 	switch {
-	case g.over:
+	case g.play.Over:
 		render.DrawBanner(screen, strings.TrimSpace("Game over. "+g.winner()), 1.2*f, cx, cy, mw, 1)
 	case g.msgT > 0:
 		render.DrawBanner(screen, g.msg, f, cx, cy, mw, min(1, float32(g.msgT)/60))
@@ -242,32 +209,33 @@ func (g *game) hudNow() layout.HUD {
 // player's mission cards are secret: their points are left out until the
 // game is over.
 func (g *game) panel(i int) render.Panel {
-	q, sc := g.players[i], g.board.Score(i)
+	q, qp, sc := g.players[i], g.play.Players[i], g.board.Score(i)
+	over := g.play.Over
 	pn := render.Panel{
-		Player: i, Name: q.name, Active: !g.over && i == g.turn,
+		Player: i, Name: q.name, Active: !over && i == g.play.Turn,
 		Points: sc.Total(), Label: "points",
 		Detail: []string{
 			fmt.Sprintf("placed %d · castles %d · open %d", sc.Placed, sc.Castles, sc.OpenSettlements),
-			fmt.Sprintf("%d tiles in supply", q.supply.Len()),
+			fmt.Sprintf("%d tiles in supply", qp.Supply.Len()),
 		},
 	}
 	if cards := len(g.board.Missions(i)); g.cathedrals {
 		switch {
-		case g.over:
+		case over:
 			pn.Detail[1] = fmt.Sprintf("missions +%d (%d cards)", sc.Missions, cards)
 		case q.computer:
 			pn.Points -= sc.Missions
-			pn.Detail[1] = fmt.Sprintf("%d tiles · %d missions", q.supply.Len(), cards)
+			pn.Detail[1] = fmt.Sprintf("%d tiles · %d missions", qp.Supply.Len(), cards)
 		}
 	}
 	if q.computer {
 		pn.Detail[1] += " · " + g.level.String()
 	}
-	if g.over {
+	if over {
 		pn.Label = "final score"
 	}
-	if q.hasHand && !g.over && (!q.computer || pn.Active) {
-		h := q.hand
+	if qp.HasHand && !over && (!q.computer || pn.Active) {
+		h := qp.Hand
 		pn.Hand = &h
 	}
 	return pn
@@ -312,25 +280,20 @@ func reason(x board.Gain) string {
 	return fmt.Sprintf("%+d %s", x.Points, x.Reason)
 }
 
-// winner names the player(s) with the most points. Tie-break by named
-// castles is not modelled, so ties are shared.
+// winner names the player(s) with the most points (ties are shared).
 func (g *game) winner() string {
-	best, names := -1, []string{}
-	for i, p := range g.players {
-		switch t := g.board.Score(i).Total(); {
-		case t > best:
-			best, names = t, []string{p.name}
-		case t == best:
-			names = append(names, p.name)
-		}
-	}
+	w := g.play.Winners()
 	if len(g.players) == 1 {
 		return ""
+	}
+	var names []string
+	for _, i := range w {
+		names = append(names, g.players[i].name)
 	}
 	if len(names) > 1 {
 		return "Tie: " + strings.Join(names, ", ")
 	}
-	if names[0] == "You" {
+	if w[0] == 0 {
 		return "You win!"
 	}
 	return names[0] + " wins."
@@ -361,6 +324,8 @@ func main() {
 	players := flag.Int("players", 0, fmt.Sprintf("number of players 1-%d: you + computer players (0 = choose at start)", maxPlayers))
 	level := flag.String("level", "normal", "computer players: easy (random), normal (most points now) or hard (for now like easy)")
 	lax := flag.Bool("lax", false, "also load maps that break the map rules; the problems are printed as warnings")
+	simulate := flag.String("simulate", "", `play games without window between computer strategies, one player each, e.g. "random,greedy,greedy"; prints the wins`)
+	games := flag.Int("games", 100, "number of games for -simulate")
 	flag.Parse()
 
 	if *players < 0 || *players > maxPlayers {
@@ -373,19 +338,35 @@ func main() {
 	if *seed == 0 {
 		*seed = rand.Uint64()
 	}
-	var b *board.Board
-	if *mapName == "random" {
-		b, err = board.Random(*seed, board.DefaultRandom)
-	} else if strings.ContainsRune(*mapName, filepath.Separator) || strings.Contains(*mapName, "/") || strings.HasSuffix(*mapName, ".txt") {
-		b, err = board.LoadFile(*mapName)
-	} else {
-		b, err = board.Load(*mapName)
+	load := func(seed uint64) (*board.Board, error) {
+		if *mapName == "random" {
+			return board.Random(seed, board.DefaultRandom)
+		}
+		if strings.ContainsRune(*mapName, filepath.Separator) || strings.Contains(*mapName, "/") || strings.HasSuffix(*mapName, ".txt") {
+			return board.LoadFile(*mapName)
+		}
+		return board.Load(*mapName)
 	}
+	b, err := load(*seed)
 	if err != nil {
 		if b == nil || !*lax {
 			log.Fatal(err)
 		}
 		log.Printf("warning: the map breaks the map rules:\n%v", err)
+	}
+	if *simulate != "" {
+		where := "map " + b.Name
+		if *mapName == "random" {
+			where = "a new random map each game"
+		}
+		runSimulation(*simulate, *games, *seed, where, func(s uint64) (*board.Board, error) {
+			b, err := load(s)
+			if err != nil && b != nil && *lax {
+				err = nil // already warned above
+			}
+			return b, err
+		})
+		return
 	}
 	ebiten.SetWindowSize(screenW, screenH)
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
@@ -402,6 +383,29 @@ func main() {
 		g.start(*players)
 	}
 	if err := ebiten.RunGame(g); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// runSimulation plays games games between the comma-separated strategies
+// without window and prints the wins per strategy.
+func runSimulation(list string, games int, seed uint64, where string, newBoard func(uint64) (*board.Board, error)) {
+	strategies, err := ai.ParseStrategies(list)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if len(strategies) > maxPlayers {
+		log.Fatalf("-simulate: at most %d strategies (one per player)", maxPlayers)
+	}
+	if games < 1 {
+		log.Fatal("-games must be at least 1")
+	}
+	fmt.Printf("%d games, %d players, %s, seed %d (seats rotate every game)\n\n", games, len(strategies), where, seed)
+	r, err := ai.Simulate(newBoard, strategies, games, seed)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := r.Report(os.Stdout); err != nil {
 		log.Fatal(err)
 	}
 }

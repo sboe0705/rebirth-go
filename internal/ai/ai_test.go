@@ -17,7 +17,7 @@ func parse(t *testing.T, text string) *board.Board {
 	return b
 }
 
-func TestNormalTakesMostPoints(t *testing.T) {
+func TestGreedyTakesMostPoints(t *testing.T) {
 	// A food facility next to the two placed ones scores 3; col 4 or 5 score 1.
 	b := parse(t, "OOOEOO")
 	for _, col := range []int{0, 1} {
@@ -27,22 +27,22 @@ func TestNormalTakesMostPoints(t *testing.T) {
 	}
 	rng := rand.New(rand.NewPCG(1, 2))
 	for range 20 {
-		if h := Choose(b, board.Chip{Piece: board.FoodFacility}, 0, Normal, rng); h != hex.FromOffset(2, 0) {
+		if h := (Greedy{}).Choose(b, board.Chip{Piece: board.FoodFacility}, 0, rng); h != hex.FromOffset(2, 0) {
 			t.Fatalf("Choose = %v, want col 2", h)
 		}
 	}
 }
 
-func TestNormalCountsCastles(t *testing.T) {
+func TestGreedyCountsCastles(t *testing.T) {
 	// Next to the castle the facility scores 1 + 5 castle points.
 	b := parse(t, "OOOOC")
 	rng := rand.New(rand.NewPCG(1, 2))
-	if h := Choose(b, board.Chip{Piece: board.EnergyFacility}, 0, Normal, rng); h != hex.FromOffset(3, 0) {
+	if h := (Greedy{}).Choose(b, board.Chip{Piece: board.EnergyFacility}, 0, rng); h != hex.FromOffset(3, 0) {
 		t.Fatalf("Choose = %v, want col 3", h)
 	}
 }
 
-func TestNormalCountsMissions(t *testing.T) {
+func TestGreedyCountsMissions(t *testing.T) {
 	// Player 0 holds "Most cathedrals" and has 1 cathedral, player 1 has 2.
 	// A food facility scores 1 at col 4 and col 8, but col 4 reaches cathedral
 	// K2 and ties for most cathedrals (+5).
@@ -56,22 +56,29 @@ func TestNormalCountsMissions(t *testing.T) {
 	}
 	rng := rand.New(rand.NewPCG(1, 2))
 	for range 20 {
-		if h := Choose(b, board.Chip{Piece: board.FoodFacility}, 0, Normal, rng); h != hex.FromOffset(4, 0) {
+		if h := (Greedy{}).Choose(b, board.Chip{Piece: board.FoodFacility}, 0, rng); h != hex.FromOffset(4, 0) {
 			t.Fatalf("Choose = %v, want col 4", h)
 		}
 	}
 }
 
-func TestRandomLevelsUseAllSpaces(t *testing.T) {
+func TestRandomUsesAllSpaces(t *testing.T) {
 	b := parse(t, "OOOO")
-	for _, l := range []Level{Easy, Hard} {
-		rng := rand.New(rand.NewPCG(1, 2))
-		seen := map[hex.Hex]bool{}
-		for range 100 {
-			seen[Choose(b, board.Chip{Piece: board.FoodFacility}, 0, l, rng)] = true
-		}
-		if len(seen) != 4 {
-			t.Errorf("%v: chose %d of 4 spaces", l, len(seen))
+	rng := rand.New(rand.NewPCG(1, 2))
+	seen := map[hex.Hex]bool{}
+	for range 100 {
+		seen[Random{}.Choose(b, board.Chip{Piece: board.FoodFacility}, 0, rng)] = true
+	}
+	if len(seen) != 4 {
+		t.Errorf("chose %d of 4 spaces", len(seen))
+	}
+}
+
+func TestLevelStrategy(t *testing.T) {
+	want := map[Level]string{Easy: "random", Normal: "greedy", Hard: "random"}
+	for _, l := range Levels {
+		if got := l.Strategy().Name(); got != want[l] {
+			t.Errorf("%v.Strategy() = %s, want %s", l, got, want[l])
 		}
 	}
 }

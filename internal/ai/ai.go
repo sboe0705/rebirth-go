@@ -10,12 +10,23 @@ import (
 	"github.com/sboe0705/rebirth-go/internal/hex"
 )
 
+// Strategy decides where a computer player places its chip. Strategies are
+// interchangeable, so they can play against each other.
+type Strategy interface {
+	// Name identifies the strategy, e.g. in logs or tournament results.
+	Name() string
+	// Choose returns the space where player p places chip c. There must be
+	// at least one allowed space (board.CanPlaceAnywhere). Random choices
+	// use rng only, so a seed reproduces the moves.
+	Choose(b *board.Board, c board.Chip, p int, rng *rand.Rand) hex.Hex
+}
+
 // Level is the strength of a computer player.
 type Level int
 
 const (
-	Easy   Level = iota // random allowed space
-	Normal              // space with the most points right now, own mission cards included
+	Easy   Level = iota // Random
+	Normal              // Greedy
 	Hard                // for now the same as Easy
 )
 
@@ -34,6 +45,14 @@ func (l Level) String() string {
 	return "unknown"
 }
 
+// Strategy returns the strategy that plays on level l.
+func (l Level) Strategy() Strategy {
+	if l == Normal {
+		return Greedy{}
+	}
+	return Random{}
+}
+
 // ParseLevel returns the level named s ("easy", "normal" or "hard").
 func ParseLevel(s string) (Level, error) {
 	for _, l := range Levels {
@@ -42,37 +61,4 @@ func ParseLevel(s string) (Level, error) {
 		}
 	}
 	return 0, fmt.Errorf("unknown level %q (easy, normal or hard)", s)
-}
-
-// Choose returns the space where player p places chip c on level l.
-// There must be at least one allowed space (board.CanPlaceAnywhere).
-func Choose(b *board.Board, c board.Chip, p int, l Level, rng *rand.Rand) hex.Hex {
-	free := b.FreeSpaces(c.Piece)
-	if l == Normal {
-		free = best(b, c, p, free)
-	}
-	return free[rng.IntN(len(free))]
-}
-
-// best returns the spaces that raise p's score (as if the game ended now)
-// the most. It looks only at this placement, not at later moves. The score
-// counts p's own mission cards; a card drawn by the trial placement is not
-// known (board.Clone hides the deck), so it adds nothing.
-func best(b *board.Board, c board.Chip, p int, free []hex.Hex) []hex.Hex {
-	before := b.Score(p).Total()
-	var top []hex.Hex
-	most := 0
-	for _, h := range free {
-		t := b.Clone()
-		if err := t.PlaceChip(h, c, p); err != nil {
-			continue // FreeSpaces only lists allowed spaces
-		}
-		switch gain := t.Score(p).Total() - before; {
-		case len(top) == 0 || gain > most:
-			top, most = []hex.Hex{h}, gain
-		case gain == most:
-			top = append(top, h)
-		}
-	}
-	return top
 }

@@ -29,6 +29,8 @@ go run ./cmd/rebirth -level hard     # computer players: easy, normal (default) 
 go run ./cmd/rebirth -map <name>     # loads internal/board/maps/<name>.txt, e.g. -map example or -map germany
 go run ./cmd/rebirth -map <file>     # loads a map file from anywhere, e.g. -map ~/maps/mine.txt
 go run ./cmd/rebirth -lax -map <m>   # also loads maps that break the map rules (problems are printed as warnings)
+go run ./cmd/rebirth -simulate random,greedy,greedy   # 100 games without window between computer strategies, prints the wins
+go run ./cmd/rebirth -simulate greedy,greedy -games 500 -map scotland -seed 7
 
 ./scripts/build.sh                   # vet + test + Linux and Windows builds into bin/
 ./scripts/build-linux.sh
@@ -57,10 +59,24 @@ The game ends when all supplies are empty; the points shown then are the final s
 ### Players (`cmd/rebirth/main.go`)
 
 You are player 1 (blue) and start; computer players (red, yellow, green) follow in turn order.
-A computer player places its tile after a short pause (`internal/ai`); all computer players have the same level:
-- **easy** – a random allowed space,
-- **normal** – the space that raises its points (as if the game ended now, castles, open settlements and its own mission cards included) the most with this tile; no planning ahead, ties at random,
-- **hard** – for now the same as easy.
+A computer player places its tile after a short pause; all computer players have the same level.
+Each level plays a strategy from `internal/ai` (interface `ai.Strategy`, so strategies can be swapped and compared):
+- **easy** – `Random`: a random allowed space,
+- **normal** – `Greedy`: the space that raises its points (as if the game ended now, castles, open settlements and its own mission cards included) the most with this tile; no planning ahead, ties at random,
+- **hard** – for now `Random` like easy.
+
+`-simulate` plays games without window between strategies, one player per strategy in the list (1–4).
+Each game gets its own seed derived from `-seed` (and a new random map unless `-map` is given); the seats rotate from game to game, so every strategy starts equally often.
+The report shows per strategy the games won alone, the games won together with others (ties) and the average final points:
+
+```
+100 games, 3 players, a new random map each game, seed 42 (seats rotate every game)
+
+  player  strategy      wins  shared  avg points
+       1    random    0 (0%)       0        99.4
+       2    greedy  46 (46%)       0       153.0
+       3    greedy  54 (54%)       0       151.2
+```
 Placed tiles are filled with the owner's colour with a black border and a white icon (dark on yellow tiles); a controlled castle shows its icon in the owner's colour with a black outline.
 Not modelled: the 32 neutral tiles of the 2-player game and the castle tie-break for the winner (a tie is shared).
 
@@ -233,11 +249,11 @@ The same seed always gives the same map.
 ## Structure
 
 ```
-cmd/rebirth/        entry point, ebiten.Game, turns and computer players
+cmd/rebirth/        entry point, ebiten.Game, computer players, -simulate
 internal/hex/       axial coordinates, neighbors, distance, rounding (no pixels)
 internal/layout/    hex <-> pixel (pointy-top), corner points
-internal/board/     Tile/Board model, map loader, embedded maps
-internal/ai/        computer player strategies (no rendering)
+internal/board/     Tile/Board model, map loader, embedded maps, turns (Game)
+internal/ai/        computer player strategies and simulation (no rendering)
 internal/render/    drawing with ebiten/v2/vector
 scripts/            build and release scripts
 ```
