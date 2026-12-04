@@ -23,6 +23,7 @@ jobs:
       - run: go vet ./...
       - run: go test ./...
       - run: ./scripts/build-linux.sh
+      - run: ./scripts/build-web.sh
       - uses: actions/upload-artifact@v4
         with:
           name: rebirth-linux-amd64

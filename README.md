@@ -9,6 +9,8 @@ Prebuilt games from the latest release (64-bit):
 [Linux](https://github.com/sboe0705/rebirth-go/releases/latest/download/rebirth-linux-amd64.tar.gz) (unpack, run `./rebirth`) ·
 [Windows](https://github.com/sboe0705/rebirth-go/releases/latest/download/rebirth-windows-amd64.zip) (unpack, run `rebirth.exe`).
 
+Or play in the browser: <https://sboe0705.github.io/rebirth-go/> (latest `main`, always a random map).
+
 ## Requirements
 
 - Go (version see `go.mod`)
@@ -35,6 +37,7 @@ go run ./cmd/rebirth -simulate greedy,greedy -games 500 -map scotland -seed 7
 ./scripts/build.sh                   # vet + test + Linux and Windows builds into bin/
 ./scripts/build-linux.sh
 ./scripts/build-windows.sh           # cross-compile, also works from Linux
+./scripts/build-web.sh               # browser version (WebAssembly) into bin/web/, e.g. python3 -m http.server -d bin/web
 ./scripts/release.sh                 # tag and publish a new release (see below)
 ```
 

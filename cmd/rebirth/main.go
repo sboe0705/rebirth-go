@@ -8,6 +8,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -327,6 +328,9 @@ func main() {
 	simulate := flag.String("simulate", "", `play games without window between computer strategies, one player each, e.g. "random,greedy,greedy"; prints the wins`)
 	games := flag.Int("games", 100, "number of games for -simulate")
 	flag.Parse()
+	if runtime.GOOS == "js" {
+		*mapName = "random" // the browser version only plays random maps
+	}
 
 	if *players < 0 || *players > maxPlayers {
 		log.Fatalf("-players must be between 0 and %d", maxPlayers)
