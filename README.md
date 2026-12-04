@@ -37,7 +37,8 @@ go run ./cmd/rebirth -simulate greedy,greedy -games 500 -map scotland -seed 7
 ./scripts/build.sh                   # vet + test + Linux and Windows builds into bin/
 ./scripts/build-linux.sh
 ./scripts/build-windows.sh           # cross-compile, also works from Linux
-./scripts/build-web.sh               # browser version (WebAssembly) into bin/web/, e.g. python3 -m http.server -d bin/web
+./scripts/build-web.sh               # browser version (WebAssembly) into bin/web/
+./scripts/run-web.sh [port]          # build it and serve it on http://localhost:8080/ (needs python3)
 ./scripts/release.sh                 # tag and publish a new release (see below)
 ```
 

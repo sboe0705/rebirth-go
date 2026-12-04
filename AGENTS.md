@@ -27,4 +27,4 @@ Shell scripts must pass `shellcheck` (CI) and run with `set -euo pipefail`.
 `./scripts/release.sh` suggests the next version from the commits since the last tag, runs the checks and pushes the tag `vX.Y.Z` from `main` (`--dry-run` to try it out). `.github/workflows/release.yml` builds `rebirth-linux-amd64.tar.gz` and `rebirth-windows-amd64.zip` (version-independent names) and publishes the GitHub release. Tags with a hyphen are pre-releases.
 
 ## Browser
-`./scripts/build-web.sh` builds the WebAssembly version (`web/index.html` + `wasm_exec.js` + `rebirth.wasm`) into `bin/web/`. `.github/workflows/pages.yml` deploys it to GitHub Pages on every push to `main`. In the browser (`runtime.GOOS == "js"`) the game always uses random maps; `-map` is ignored.
+`./scripts/build-web.sh` builds the WebAssembly version (`web/index.html` + `wasm_exec.js` + `rebirth.wasm`) into `bin/web/`; `./scripts/run-web.sh [port]` builds and serves it locally. `.github/workflows/pages.yml` deploys it to GitHub Pages on every push to `main`. In the browser (`runtime.GOOS == "js"`) the game always uses random maps; `-map` is ignored.
