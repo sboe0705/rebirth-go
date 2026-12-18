@@ -60,6 +60,13 @@ type game struct {
 	msg     string
 	msgT    int // ticks the message is still shown
 
+	// Touch state: Ebitengine's JS backend calls preventDefault on
+	// touchstart, which suppresses the browser's compatibility mouse events,
+	// so touch input must be handled through the touch API directly.
+	touchPrev   []ebiten.TouchID        // touches active in the previous tick
+	touchCur    []ebiten.TouchID        // touches active in this tick
+	touchInPlay map[ebiten.TouchID]bool // touches that started during gameplay
+
 	cathedrals   bool        // the map has cathedral spaces, so mission cards are in play
 	hoverMission int         // index of the user's mission card under the cursor, -1 for none
 	fitBox       layout.Rect // missions box the board layout was fitted around
@@ -157,7 +164,36 @@ func (g *game) place(h hex.Hex) error {
 	return nil
 }
 
+// clickStartButton activates the start screen button at (x, y), if any.
+func (g *game) clickStartButton(x, y float64) {
+	for _, b := range g.startButtons() {
+		if x >= b.rect.X && x < b.rect.X+b.rect.W && y >= b.rect.Y && y < b.rect.Y+b.rect.H {
+			b.action()
+			return
+		}
+	}
+}
+
 func (g *game) Update() error {
+	g.touchPrev, g.touchCur = g.touchCur, g.touchPrev[:0]
+	g.touchCur = ebiten.AppendTouchIDs(g.touchCur)
+	for _, id := range inpututil.JustPressedTouchIDs() {
+		g.touchInPlay[id] = g.players != nil
+	}
+	// A touch that ended this tick and began during gameplay asks to place a
+	// tile where the finger was last seen.
+	var touchPlaced hex.Hex
+	hasTouchPlacement := false
+	for _, id := range g.touchPrev {
+		if slices.Contains(g.touchCur, id) {
+			continue
+		}
+		if g.touchInPlay[id] {
+			touchPlaced, hasTouchPlacement = g.hover, true
+		}
+		delete(g.touchInPlay, id)
+	}
+
 	if g.players == nil {
 		for l, k := range map[ai.Level]ebiten.Key{ai.Easy: ebiten.KeyE, ai.Normal: ebiten.KeyN, ai.Hard: ebiten.KeyH} {
 			if inpututil.IsKeyJustPressed(k) {
@@ -171,21 +207,26 @@ func (g *game) Update() error {
 		}
 		if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
 			x, y := ebiten.CursorPosition()
-			for _, b := range g.startButtons() {
-				if float64(x) >= b.rect.X && float64(x) < b.rect.X+b.rect.W &&
-					float64(y) >= b.rect.Y && float64(y) < b.rect.Y+b.rect.H {
-					b.action()
-					break
-				}
-			}
+			g.clickStartButton(float64(x), float64(y))
+		}
+		for _, id := range inpututil.JustPressedTouchIDs() {
+			x, y := ebiten.TouchPosition(id)
+			g.clickStartButton(float64(x), float64(y))
 		}
 		return nil
 	}
 	if g.msgT > 0 {
 		g.msgT--
 	}
+	if len(g.touchCur) > 0 {
+		// The hover preview follows the finger.
+		x, y := ebiten.TouchPosition(g.touchCur[0])
+		g.hover = g.layout.PixelToHex(float64(x), float64(y))
+	} else if !hasTouchPlacement {
+		x, y := ebiten.CursorPosition()
+		g.hover = g.layout.PixelToHex(float64(x), float64(y))
+	}
 	x, y := ebiten.CursorPosition()
-	g.hover = g.layout.PixelToHex(float64(x), float64(y))
 	g.hoverMission = -1
 	hud := g.hudNow()
 	for i := range g.board.Missions(0) {
@@ -204,11 +245,15 @@ func (g *game) Update() error {
 		}
 		return nil
 	}
-	if !inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) || g.board.Tiles[g.hover] == nil {
-		return nil
+	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) && g.board.Tiles[g.hover] != nil {
+		if err := g.place(g.hover); err != nil {
+			g.say(fmt.Sprintf("Cannot place %v: %v", g.play.Players[g.play.Turn].Hand, err))
+		}
 	}
-	if err := g.place(g.hover); err != nil {
-		g.say(fmt.Sprintf("Cannot place %v: %v", g.play.Players[g.play.Turn].Hand, err))
+	if hasTouchPlacement && g.board.Tiles[touchPlaced] != nil {
+		if err := g.place(touchPlaced); err != nil {
+			g.say(fmt.Sprintf("Cannot place %v: %v", g.play.Players[g.play.Turn].Hand, err))
+		}
 	}
 	return nil
 }
@@ -444,7 +489,7 @@ func main() {
 		title += fmt.Sprintf(" (seed %d)", *seed)
 	}
 	ebiten.SetWindowTitle(title)
-	g := &game{board: b, seed: *seed, level: lvl, hoverMission: -1}
+	g := &game{board: b, seed: *seed, level: lvl, hoverMission: -1, touchInPlay: map[ebiten.TouchID]bool{}}
 	for _, t := range b.Tiles {
 		g.cathedrals = g.cathedrals || t.Kind == board.Cathedral
 	}

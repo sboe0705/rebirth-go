@@ -7,6 +7,9 @@
 <style>
   html, body { margin: 0; height: 100%; background: #1e1e1e; color: #ddd; font-family: sans-serif; }
   #loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  /* Keep browser scroll/zoom gestures and the iOS long-press callout from
+     canceling the game's touch input. */
+  canvas { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 </style>
 </head>
 <body>
