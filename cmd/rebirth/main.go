@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"maps"
+	"math"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -67,6 +68,52 @@ type game struct {
 // say shows message s for a few seconds.
 func (g *game) say(s string) { g.msg, g.msgT = s, msgTicks }
 
+// startButton is a clickable button on the start screen.
+type startButton struct {
+	rect     layout.Rect
+	label    string
+	selected bool
+	action   func()
+}
+
+// startButtons returns the difficulty and player-count buttons for the start
+// screen, laid out in two rows centered on the screen.
+func (g *game) startButtons() []startButton {
+	f := g.hud.Font
+	gap := 0.6 * f
+	// shrink buttons to fit the narrowest row (player count) on the screen
+	bw := math.Min(5.5*f, (float64(g.w)-2*gap-float64(maxPlayers-1)*gap)/float64(maxPlayers))
+	bh := 2.6 * f
+	cx, cy := float64(g.w)/2, float64(g.h)/2
+
+	var buttons []startButton
+	// difficulty row
+	levels := ai.Levels
+	rowW := float64(len(levels))*bw + float64(len(levels)-1)*gap
+	y := cy - 0.2*f
+	for i, l := range levels {
+		x := cx - rowW/2 + float64(i)*(bw+gap)
+		buttons = append(buttons, startButton{
+			rect:     layout.Rect{X: x, Y: y, W: bw, H: bh},
+			label:    l.String(),
+			selected: l == g.level,
+			action:   func() { g.level = l },
+		})
+	}
+	// player count row
+	y = cy + 4.3*f
+	rowW = float64(maxPlayers)*bw + float64(maxPlayers-1)*gap
+	for n := 1; n <= maxPlayers; n++ {
+		x := cx - rowW/2 + float64(n-1)*(bw+gap)
+		buttons = append(buttons, startButton{
+			rect:   layout.Rect{X: x, Y: y, W: bw, H: bh},
+			label:  fmt.Sprintf("%d", n),
+			action: func() { g.start(n) },
+		})
+	}
+	return buttons
+}
+
 // start sets up n players: the user and n-1 computer players; the user
 // moves first.
 func (g *game) start(n int) {
@@ -122,6 +169,16 @@ func (g *game) Update() error {
 				g.start(n)
 			}
 		}
+		if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
+			x, y := ebiten.CursorPosition()
+			for _, b := range g.startButtons() {
+				if float64(x) >= b.rect.X && float64(x) < b.rect.X+b.rect.W &&
+					float64(y) >= b.rect.Y && float64(y) < b.rect.Y+b.rect.H {
+					b.action()
+					break
+				}
+			}
+		}
 		return nil
 	}
 	if g.msgT > 0 {
@@ -162,9 +219,17 @@ func (g *game) Draw(screen *ebiten.Image) {
 	render.DrawLabels(screen, g.board, g.layout)
 	f := g.hud.Font
 	if g.players == nil {
-		render.DrawBanner(screen, fmt.Sprintf("Computer players: %v (press E, N or H for easy, normal or hard). "+
-			"Press 1-%d to choose the number of players (you + computer players)", g.level, maxPlayers),
-			1.2*f, float64(g.w)/2, float64(g.h)/2, float64(g.w)-2*g.hud.Gap, 1)
+		cx := float64(g.w) / 2
+		cy := float64(g.h) / 2
+		render.DrawBanner(screen, "rebirth-go", 1.6*f, cx, cy-5*f, float64(g.w)-2*g.hud.Gap, 1)
+		buttons := g.startButtons()
+		diffY := buttons[0].rect.Y - 1.5*f
+		playersY := buttons[len(ai.Levels)].rect.Y - 1.5*f
+		render.DrawTextCentered(screen, "Difficulty", f, cx, diffY, render.TextColor())
+		render.DrawTextCentered(screen, "Players (you + computers)", f, cx, playersY, render.TextColor())
+		for _, b := range buttons {
+			render.DrawButton(screen, b.rect, f, b.label, b.selected)
+		}
 		return
 	}
 	hand := g.play.Players[g.play.Turn].Hand

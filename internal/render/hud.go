@@ -241,6 +241,34 @@ func DrawLog(dst *ebiten.Image, r layout.Rect, f float64, entries []LogEntry) {
 	}
 }
 
+// TextColor returns the standard text colour.
+func TextColor() color.Color { return textCol }
+
+// DrawTextCentered draws s in bold font size f, horizontally centered at
+// cx with its top at y.
+func DrawTextCentered(dst *ebiten.Image, s string, f, cx, y float64, c color.Color) {
+	face := &text.GoTextFace{Source: bold, Size: f}
+	drawText(dst, s, bold, f, cx-text.Advance(s, face)/2, y, c)
+}
+
+// DrawButton draws a button with label inside r; selected buttons are
+// highlighted with the accent colour.
+func DrawButton(dst *ebiten.Image, r layout.Rect, f float64, label string, selected bool) {
+	x, y, w, h := float32(r.X), float32(r.Y), float32(r.W), float32(r.H)
+	bg := panelBg
+	edge := panelEdge
+	fg := textCol
+	if selected {
+		bg = color.RGBA{0x1d, 0x4e, 0xd8, 0xd0} // player 0 blue, premultiplied
+		edge = PlayerColors[0]
+	}
+	vector.FillRect(dst, x, y, w, h, bg, true)
+	vector.StrokeRect(dst, x, y, w, h, 2, edge, true)
+	face := &text.GoTextFace{Source: bold, Size: f}
+	adv := text.Advance(label, face)
+	drawText(dst, label, bold, f, r.X+(r.W-adv)/2, r.Y+(r.H-f)/2-0.1*f, fg)
+}
+
 // DrawBanner draws s on a dark background, horizontally centered at cx
 // with its middle at cy, wrapped to at most maxW wide; alpha 0..1 fades it.
 func DrawBanner(dst *ebiten.Image, s string, f, cx, cy, maxW float64, alpha float32) {
