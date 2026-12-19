@@ -42,6 +42,49 @@ func TestHUDRects(t *testing.T) {
 	}
 }
 
+func TestHUDNarrow(t *testing.T) {
+	w, h := 390.0, 844.0
+	u := NewHUD(w, h).WithMissions(3)
+	if !u.Narrow {
+		t.Fatal("portrait phone should use the narrow layout")
+	}
+	if NewHUD(1024, 768).Narrow {
+		t.Fatal("desktop window should use the wide layout")
+	}
+	win := Rect{0, 0, w, h}
+	for i, r := range u.Panels {
+		if r.X < 0 || r.Y < 0 || r.X+r.W > win.W || r.Y+r.H > win.H || r.W <= 0 || r.H <= 0 {
+			t.Fatalf("panel %d %v outside window", i, r)
+		}
+	}
+	for i := range u.Panels {
+		for j := i + 1; j < len(u.Panels); j++ {
+			if u.Panels[i].Overlaps(u.Panels[j]) {
+				t.Fatalf("panels %d %v and %d %v overlap", i, u.Panels[i], j, u.Panels[j])
+			}
+		}
+	}
+	// two panels per row: bottom row 0 and 3, top row 1 and 2
+	if u.Panels[0].Y != u.Panels[3].Y || u.Panels[0].X+u.Panels[0].W >= u.Panels[3].X {
+		t.Fatalf("bottom panels %v and %v not side by side", u.Panels[0], u.Panels[3])
+	}
+	if u.Panels[1].Y != u.Panels[2].Y || u.Panels[1].X+u.Panels[1].W >= u.Panels[2].X {
+		t.Fatalf("top panels %v and %v not side by side", u.Panels[1], u.Panels[2])
+	}
+	if u.Log.W != 0 || u.Log.H != 0 {
+		t.Fatalf("log %v should be hidden on narrow screens", u.Log)
+	}
+	if u.Board.X != u.Gap || u.Board.Y != u.Gap || u.Board.W != w-2*u.Gap || u.Board.H != h-2*u.Gap {
+		t.Fatalf("board area %v should cover the full window", u.Board)
+	}
+	if u.Missions.X != u.Panels[0].X || u.Missions.Y+u.Missions.H >= u.Panels[0].Y {
+		t.Fatalf("missions box %v not above panel 0 %v", u.Missions, u.Panels[0])
+	}
+	if u.Missions.Y < u.Panels[1].Y+u.Panels[1].H {
+		t.Fatalf("missions box %v reaches into panel 1 %v", u.Missions, u.Panels[1])
+	}
+}
+
 func hexagon(radius int) []hex.Hex {
 	var hs []hex.Hex
 	for q := -radius; q <= radius; q++ {

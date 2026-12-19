@@ -29,6 +29,9 @@ const (
 	computerDelay    = 40  // ticks (1/60 s) before a computer player places its tile
 	msgTicks         = 240 // how long a message is shown (the last second fading)
 	logLen           = 8   // moves shown in the log
+	panSlop          = 12  // pixels a finger may move before a touch becomes a pan
+	minZoom, maxZoom = 1.0, 5.0
+	minButtonH       = 44 // minimum button height in pixels for touch screens
 )
 
 // player is the user (index 0) or a computer player.
@@ -44,28 +47,41 @@ type move struct {
 	gains  []board.Gain
 }
 
-type game struct {
-	board   *board.Board
-	layout  layout.Layout
-	hud     layout.HUD
-	w, h    int // current screen size; the layout is refitted when it changes
-	seed    uint64
-	level   ai.Level    // computer players' strength, chosen on the start screen
-	play    *board.Game // turns, supplies and hands; nil until the number of players is chosen
-	players []*player   // names, same order as play.Players
-	seen    int         // discards in play.Discards already announced
-	wait    int         // ticks until the computer player to move places
-	hover   hex.Hex
-	moves   []move // newest first, at most logLen
-	msg     string
-	msgT    int // ticks the message is still shown
+// touchState tracks one active finger. Ebitengine's JS backend calls
+// preventDefault on touchstart, which suppresses the browser's compatibility
+// mouse events, so touch input is handled through the touch API directly.
+type touchState struct {
+	x, y, px, py   float64 // current and previous position
+	startX, startY float64 // position when the touch started
+	moved          bool    // dragging: a pan/zoom gesture, not a tap
+	inPlay         bool    // started during gameplay; a tap may place a tile
+}
 
-	// Touch state: Ebitengine's JS backend calls preventDefault on
-	// touchstart, which suppresses the browser's compatibility mouse events,
-	// so touch input must be handled through the touch API directly.
-	touchPrev   []ebiten.TouchID        // touches active in the previous tick
-	touchCur    []ebiten.TouchID        // touches active in this tick
-	touchInPlay map[ebiten.TouchID]bool // touches that started during gameplay
+type game struct {
+	board      *board.Board
+	layout     layout.Layout // fitted to the available area
+	view       layout.Layout // layout after the user's zoom and pan
+	hud        layout.HUD
+	w, h       int // current screen size; the layout is refitted when it changes
+	seed       uint64
+	level      ai.Level    // computer players' strength, chosen on the start screen
+	play       *board.Game // turns, supplies and hands; nil until the number of players is chosen
+	players    []*player   // names, same order as play.Players
+	seen       int         // discards in play.Discards already announced
+	wait       int         // ticks until the computer player to move places
+	hover      hex.Hex
+	hoverValid bool   // whether the hover preview should be drawn
+	moves      []move // newest first, at most logLen
+	msg        string
+	msgT       int // ticks the message is still shown
+
+	touches  map[ebiten.TouchID]*touchState
+	touchIDs []ebiten.TouchID // buffer for AppendTouchIDs
+	// Pinch state of the previous tick; pinchDist 0 means no pinch active.
+	pinchDist, pinchX, pinchY float64
+	zoom                      float64    // user zoom factor; 1 shows the fitted board
+	panX, panY                float64    // pan offset in pixels
+	boardCenter               [2]float64 // board center in pixels at the fitted layout
 
 	cathedrals   bool        // the map has cathedral spaces, so mission cards are in play
 	hoverMission int         // index of the user's mission card under the cursor, -1 for none
@@ -90,7 +106,7 @@ func (g *game) startButtons() []startButton {
 	gap := 0.6 * f
 	// shrink buttons to fit the narrowest row (player count) on the screen
 	bw := math.Min(5.5*f, (float64(g.w)-2*gap-float64(maxPlayers-1)*gap)/float64(maxPlayers))
-	bh := 2.6 * f
+	bh := math.Max(2.6*f, minButtonH)
 	cx, cy := float64(g.w)/2, float64(g.h)/2
 
 	var buttons []startButton
@@ -108,7 +124,7 @@ func (g *game) startButtons() []startButton {
 		})
 	}
 	// player count row
-	y = cy + 4.3*f
+	y += bh + 3*f
 	rowW = float64(maxPlayers)*bw + float64(maxPlayers-1)*gap
 	for n := 1; n <= maxPlayers; n++ {
 		x := cx - rowW/2 + float64(n-1)*(bw+gap)
@@ -174,25 +190,96 @@ func (g *game) clickStartButton(x, y float64) {
 	}
 }
 
-func (g *game) Update() error {
-	g.touchPrev, g.touchCur = g.touchCur, g.touchPrev[:0]
-	g.touchCur = ebiten.AppendTouchIDs(g.touchCur)
-	for _, id := range inpututil.JustPressedTouchIDs() {
-		g.touchInPlay[id] = g.players != nil
+// updateTouches tracks the active fingers: a tap places a tile on release, a
+// drag pans the board, and two fingers pinch to zoom and pan.
+func (g *game) updateTouches() {
+	ids := ebiten.AppendTouchIDs(g.touchIDs[:0])
+	g.touchIDs = ids
+	seen := make(map[ebiten.TouchID]bool, len(ids))
+	for _, id := range ids {
+		x, y := ebiten.TouchPosition(id)
+		t, ok := g.touches[id]
+		if !ok {
+			t = &touchState{
+				x: float64(x), y: float64(y), px: float64(x), py: float64(y),
+				startX: float64(x), startY: float64(y), inPlay: g.players != nil,
+			}
+			g.touches[id] = t
+			if !t.inPlay {
+				g.clickStartButton(t.x, t.y) // a tap on the start screen
+			}
+		} else {
+			t.px, t.py = t.x, t.y
+			t.x, t.y = float64(x), float64(y)
+		}
+		seen[id] = true
 	}
-	// A touch that ended this tick and began during gameplay asks to place a
-	// tile where the finger was last seen.
-	var touchPlaced hex.Hex
-	hasTouchPlacement := false
-	for _, id := range g.touchPrev {
-		if slices.Contains(g.touchCur, id) {
+	for id, t := range g.touches {
+		if seen[id] {
 			continue
 		}
-		if g.touchInPlay[id] {
-			touchPlaced, hasTouchPlacement = g.hover, true
+		if t.inPlay && !t.moved && g.players != nil && !g.play.Over && !g.players[g.play.Turn].computer {
+			h := g.view.PixelToHex(t.x, t.y)
+			if g.board.Tiles[h] != nil {
+				if err := g.place(h); err != nil {
+					g.say(fmt.Sprintf("Cannot place %v: %v", g.play.Players[g.play.Turn].Hand, err))
+				}
+			}
 		}
-		delete(g.touchInPlay, id)
+		delete(g.touches, id)
 	}
+
+	switch len(g.touches) {
+	case 1:
+		g.pinchDist = 0
+		for _, t := range g.touches {
+			if !t.moved && math.Hypot(t.x-t.startX, t.y-t.startY) > panSlop {
+				t.moved = true
+			}
+			if t.moved {
+				g.panX += t.x - t.px
+				g.panY += t.y - t.py
+			}
+		}
+	case 2:
+		var ts [2]*touchState
+		for i, t := range g.touches {
+			ts[i] = t
+		}
+		d := math.Hypot(ts[0].x-ts[1].x, ts[0].y-ts[1].y)
+		mx, my := (ts[0].x+ts[1].x)/2, (ts[0].y+ts[1].y)/2
+		if g.pinchDist > 0 {
+			g.zoom = min(max(g.zoom*d/g.pinchDist, minZoom), maxZoom)
+			g.panX += mx - g.pinchX
+			g.panY += my - g.pinchY
+		}
+		g.pinchDist, g.pinchX, g.pinchY = d, mx, my
+		for _, t := range g.touches {
+			t.moved = true // a pinch never places a tile
+		}
+	default:
+		g.pinchDist = 0
+		for _, t := range g.touches {
+			t.moved = true
+		}
+	}
+	g.applyView()
+}
+
+// applyView applies the user's zoom and pan to the fitted layout. The pan is
+// clamped so the board center stays on the screen.
+func (g *game) applyView() {
+	k := g.zoom
+	cx, cy := float64(g.w)/2, float64(g.h)/2
+	tx := k*g.boardCenter[0] + (1-k)*cx
+	ty := k*g.boardCenter[1] + (1-k)*cy
+	g.panX = min(max(g.panX, -tx), float64(g.w)-tx)
+	g.panY = min(max(g.panY, -ty), float64(g.h)-ty)
+	g.view = g.layout.View(k, cx, cy, g.panX, g.panY)
+}
+
+func (g *game) Update() error {
+	g.updateTouches()
 
 	if g.players == nil {
 		for l, k := range map[ai.Level]ebiten.Key{ai.Easy: ebiten.KeyE, ai.Normal: ebiten.KeyN, ai.Hard: ebiten.KeyH} {
@@ -209,22 +296,27 @@ func (g *game) Update() error {
 			x, y := ebiten.CursorPosition()
 			g.clickStartButton(float64(x), float64(y))
 		}
-		for _, id := range inpututil.JustPressedTouchIDs() {
-			x, y := ebiten.TouchPosition(id)
-			g.clickStartButton(float64(x), float64(y))
-		}
 		return nil
 	}
 	if g.msgT > 0 {
 		g.msgT--
 	}
-	if len(g.touchCur) > 0 {
-		// The hover preview follows the finger.
-		x, y := ebiten.TouchPosition(g.touchCur[0])
-		g.hover = g.layout.PixelToHex(float64(x), float64(y))
-	} else if !hasTouchPlacement {
+	g.hoverValid = true
+	switch len(g.touches) {
+	case 0:
 		x, y := ebiten.CursorPosition()
-		g.hover = g.layout.PixelToHex(float64(x), float64(y))
+		g.hover = g.view.PixelToHex(float64(x), float64(y))
+	case 1:
+		// The hover preview follows a finger that is not panning.
+		for _, t := range g.touches {
+			if t.moved {
+				g.hoverValid = false
+			} else {
+				g.hover = g.view.PixelToHex(t.x, t.y)
+			}
+		}
+	default:
+		g.hoverValid = false // pinching
 	}
 	x, y := ebiten.CursorPosition()
 	g.hoverMission = -1
@@ -250,18 +342,13 @@ func (g *game) Update() error {
 			g.say(fmt.Sprintf("Cannot place %v: %v", g.play.Players[g.play.Turn].Hand, err))
 		}
 	}
-	if hasTouchPlacement && g.board.Tiles[touchPlaced] != nil {
-		if err := g.place(touchPlaced); err != nil {
-			g.say(fmt.Sprintf("Cannot place %v: %v", g.play.Players[g.play.Turn].Hand, err))
-		}
-	}
 	return nil
 }
 
 func (g *game) Draw(screen *ebiten.Image) {
 	screen.Fill(render.Background)
-	render.DrawBoard(screen, g.board, g.layout)
-	render.DrawLabels(screen, g.board, g.layout)
+	render.DrawBoard(screen, g.board, g.view)
+	render.DrawLabels(screen, g.board, g.view)
 	f := g.hud.Font
 	if g.players == nil {
 		cx := float64(g.w) / 2
@@ -278,8 +365,8 @@ func (g *game) Draw(screen *ebiten.Image) {
 		return
 	}
 	hand := g.play.Players[g.play.Turn].Hand
-	if !g.play.Over && !g.players[g.play.Turn].computer && g.board.Tiles[g.hover] != nil {
-		render.DrawHover(screen, g.layout, g.hover, hand.Piece, g.board.CanPlace(g.hover, hand.Piece) == nil)
+	if g.hoverValid && !g.play.Over && !g.players[g.play.Turn].computer && g.board.Tiles[g.hover] != nil {
+		render.DrawHover(screen, g.view, g.hover, hand.Piece, g.board.CanPlace(g.hover, hand.Piece) == nil)
 	}
 	for i := range g.players {
 		render.DrawPanel(screen, g.hud.Panels[i], f, g.panel(i))
@@ -293,12 +380,16 @@ func (g *game) Draw(screen *ebiten.Image) {
 		}
 		render.DrawMissions(screen, hud, lines, g.hoverMission)
 		if ms := g.board.Missions(0); g.hoverMission >= 0 && (ms[g.hoverMission].Kind == board.CastleTiles || ms[g.hoverMission].Kind == board.CathedralTiles) {
-			render.DrawHighlight(screen, g.layout, ms[g.hoverMission].Target)
+			render.DrawHighlight(screen, g.view, ms[g.hoverMission].Target)
 		}
 	}
-	// messages at the bottom, centered between the two bottom panels
+	// messages at the bottom, centered between the two bottom panels; on
+	// narrow screens the panels leave no room, so show them above them.
 	l, r := g.hud.Panels[0], g.hud.Panels[3]
 	cx, cy, mw := (l.X+l.W+r.X)/2, l.Y+l.H-2*f, r.X-l.X-l.W-2*g.hud.Gap
+	if g.hud.Narrow {
+		cx, cy, mw = float64(g.w)/2, l.Y-g.hud.Gap-f, float64(g.w)-2*g.hud.Gap
+	}
 	switch {
 	case g.play.Over:
 		render.DrawBanner(screen, strings.TrimSpace("Game over. "+g.winner()), 1.2*f, cx, cy, mw, 1)
@@ -424,8 +515,19 @@ func (g *game) Layout(w, h int) (int, int) {
 		if box.H > 0 {
 			avoid = append(avoid, box)
 		}
-		g.layout = layout.Fit(slices.Collect(maps.Keys(g.board.Tiles)), g.hud.Board, avoid)
+		hexes := slices.Collect(maps.Keys(g.board.Tiles))
+		g.layout = layout.Fit(hexes, g.hud.Board, avoid)
+		minX, minY := math.Inf(1), math.Inf(1)
+		maxX, maxY := math.Inf(-1), math.Inf(-1)
+		for _, h := range hexes {
+			for _, c := range g.layout.Corners(h) {
+				minX, maxX = math.Min(minX, c[0]), math.Max(maxX, c[0])
+				minY, maxY = math.Min(minY, c[1]), math.Max(maxY, c[1])
+			}
+		}
+		g.boardCenter = [2]float64{(minX + maxX) / 2, (minY + maxY) / 2}
 	}
+	g.applyView()
 	return w, h
 }
 
@@ -489,7 +591,7 @@ func main() {
 		title += fmt.Sprintf(" (seed %d)", *seed)
 	}
 	ebiten.SetWindowTitle(title)
-	g := &game{board: b, seed: *seed, level: lvl, hoverMission: -1, touchInPlay: map[ebiten.TouchID]bool{}}
+	g := &game{board: b, seed: *seed, level: lvl, hoverMission: -1, zoom: 1, touches: map[ebiten.TouchID]*touchState{}}
 	for _, t := range b.Tiles {
 		g.cathedrals = g.cathedrals || t.Kind == board.Cathedral
 	}

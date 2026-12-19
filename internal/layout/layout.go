@@ -27,6 +27,16 @@ func (l Layout) PixelToHex(x, y float64) hex.Hex {
 	return hex.Round(q, r)
 }
 
+// View returns the layout scaled by k around (cx, cy) and then shifted by
+// (panX, panY). A point shown at (cx, cy) stays there when k changes.
+func (l Layout) View(k, cx, cy, panX, panY float64) Layout {
+	return Layout{
+		Size:    l.Size * k,
+		OriginX: k*l.OriginX + (1-k)*cx + panX,
+		OriginY: k*l.OriginY + (1-k)*cy + panY,
+	}
+}
+
 // Corners returns the 6 corner points (angle 30° + 60°·i).
 func (l Layout) Corners(h hex.Hex) [6][2]float64 {
 	cx, cy := l.HexToPixel(h)

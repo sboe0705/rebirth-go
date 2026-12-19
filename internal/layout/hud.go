@@ -17,15 +17,18 @@ func (r Rect) Overlaps(o Rect) bool {
 // HUD places the interface in a window: one panel per player in the
 // corners (player 0 bottom-left, then clockwise), the move log in the right
 // column between the two right panels, and the board left of that column.
+// On narrow (usually portrait) screens the panels are half as wide with two
+// per row, the log is hidden, and the board may use the full window.
 type HUD struct {
 	Font   float64 // font size in pixels
 	Gap    float64 // distance between elements and to the window edge
 	Panels [4]Rect // index = player
-	Log    Rect
-	Board  Rect // area for the board; it still has to avoid the left panels
+	Log    Rect    // empty on narrow screens
+	Board  Rect    // area for the board; it still has to avoid the panels
 	// Missions is the box with the user's mission cards above panel 0
 	// (empty until WithMissions); the board has to avoid it.
 	Missions Rect
+	Narrow   bool // compact layout for narrow screens
 }
 
 // WithMissions returns u with a missions box for n card lines (at least 1)
@@ -48,9 +51,14 @@ func (u HUD) MissionRow(i int) Rect {
 func NewHUD(w, h float64) HUD {
 	f := math.Max(12, math.Min(20, h/45))
 	g := 0.8 * f
+	narrow := w < h || w-2*(16*f+2*g) < 320 // not enough room for the board beside the panels
+	if narrow {
+		f = math.Max(11, math.Min(18, w/40))
+		g = 0.8 * f
+	}
 	pw, ph := 16*f, 7.4*f
 	right := w - g - pw
-	return HUD{
+	u := HUD{
 		Font: f,
 		Gap:  g,
 		Panels: [4]Rect{
@@ -59,9 +67,24 @@ func NewHUD(w, h float64) HUD {
 			{right, g, pw, ph},
 			{right, h - g - ph, pw, ph},
 		},
-		Log:   Rect{right, 2*g + ph, pw, math.Max(0, h-4*g-2*ph)},
-		Board: Rect{g, g, math.Max(0, right-2*g), math.Max(0, h-2*g)},
+		Log:    Rect{right, 2*g + ph, pw, math.Max(0, h-4*g-2*ph)},
+		Board:  Rect{g, g, math.Max(0, right-2*g), math.Max(0, h-2*g)},
+		Narrow: narrow,
 	}
+	if narrow {
+		// Two compact panels per row leave the full window for the board;
+		// Fit keeps the hexes clear of the panels.
+		pw = (w - 3*g) / 2
+		u.Panels = [4]Rect{
+			{g, h - g - ph, pw, ph},
+			{g, g, pw, ph},
+			{w - g - pw, g, pw, ph},
+			{w - g - pw, h - g - ph, pw, ph},
+		}
+		u.Log = Rect{}
+		u.Board = Rect{g, g, w - 2*g, h - 2*g}
+	}
+	return u
 }
 
 // Fit returns the largest layout that shows all hexes in area without any
